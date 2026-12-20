@@ -1,0 +1,71 @@
+{
+  "outcome": "aaa2y_daily_bp",
+  "n": 9,
+  "frozen_at": "2026-12-20T18:12:00+00:00",
+  "rows": [
+    {
+      "meeting_date": "2025-12-18",
+      "actual": -0.24326141999999606,
+      "pred_text": 3.7555,
+      "pred_base": 2.3877
+    },
+    {
+      "meeting_date": "2026-02-05",
+      "actual": -0.37305655000001714,
+      "pred_text": -1.0988,
+      "pred_base": -0.4587
+    },
+    {
+      "meeting_date": "2026-03-19",
+      "actual": 6.289104709999993,
+      "pred_text": 2.7678,
+      "pred_base": 2.3877
+    },
+    {
+      "meeting_date": "2026-04-30",
+      "actual": -5.9278148700000255,
+      "pred_text": -0.751,
+      "pred_base": -0.4587
+    },
+    {
+      "meeting_date": "2026-06-11",
+      "actual": -2.6489378399999985,
+      "pred_text": 2.7777,
+      "pred_base": 2.3877
+    },
+    {
+      "meeting_date": "2026-07-23",
+      "actual": 3.884362890000004,
+      "pred_text": -1.1977,
+      "pred_base": -0.4587
+    },
+    {
+      "meeting_date": "2026-09-10",
+      "actual": 12.430379979999984,
+      "pred_text": 3.3796,
+      "pred_base": 2.3877
+    },
+    {
+      "meeting_date": "2026-10-29",
+      "actual": -5.1800460099999945,
+      "pred_text": -1.728,
+      "pred_base": -0.4587
+    },
+    {
+      "meeting_date": "2026-12-17",
+      "actual": 10.230440610000002,
+      "pred_text": 2.1477,
+      "pred_base": 2.3877
+    }
+  ],
+  "slope_actual_on_pred": 1.523,
+  "oos_r2_vs_base": 0.0384,
+  "sign_hits": "5/7",
+  "sign_hits_base": "5/7",
+  "sign_p_one_sided": 0.227,
+  "criteria_met": {
+    "direction": true,
+    "accuracy": true,
+    "sign_p_lt_0.05": false
+  }
+}

@@ -19,6 +19,7 @@ every claim is checked against market data.
 | 7 | Event study: wording direction explains the 2y OIS move beyond the decision (p 0.017, pre-2011 driven); amount of change does not | done |
 | 8 | Serving: DuckDB snapshot, FastAPI, MCP server; Claude assistant over the tools (14/14 on a computed question set) | done |
 | 9 | CI (lint, tests, Terraform checks), Databricks Asset Bundle job (deployed, serverless run 4 min, results match local), Terraform-managed Unity Catalog | done |
+| + | Pre-registered 2026 holdout (9 unseen meetings, predictions pushed before outcomes): daily test consistent, not significant; intraday test pending EA-MPD | running |
 
 Design notes per phase: [`docs/notes/`](docs/notes/).
 
