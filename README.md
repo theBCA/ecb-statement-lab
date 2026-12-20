@@ -1,0 +1,34 @@
+# ecb-statement-lab
+
+**Question:** when the ECB changes the wording of its monetary policy statement,
+does the *change* tell us how euro rates react that day, better than the rate
+decision itself or a whole-text sentiment score?
+
+This is a research pipeline, not a chatbot. LLMs are one measured component;
+every claim is checked against market data.
+
+## Status
+| Phase | What | State |
+|---|---|---|
+| 1 | Ingestion: statements + market series into a raw landing zone | done |
+| 2 | Lakehouse: Databricks, Delta, medallion (Bronze/Silver/Gold) | next |
+| 3 | SQL model: star schema for meetings, instruments, moves | |
+| 4 | Data quality: expectations, contracts | |
+| 5 | Statement diff: sentence alignment | |
+| 6 | LLM labelling with a gold set and measured accuracy | |
+| 7 | Event study, baselines, out-of-sample | |
+| 8 | API + agent | |
+| 9 | CI/CD, Asset Bundles, Terraform | |
+
+Design notes per phase: [`docs/notes/`](docs/notes/).
+
+## Run
+```bash
+python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
+.venv/bin/pytest
+.venv/bin/ecblab ingest all --from 1999    # ~7 min first time, seconds after
+```
+
+## Data sources
+- ECB monetary policy statements, ecb.europa.eu
+- ECB Data Portal: euro area AAA yield curve (2y, 10y), EUR/USD reference rate
