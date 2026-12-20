@@ -7,10 +7,11 @@ name = "ecblab"
 version = "0.1.0"
 description = "ECB statement diffs vs. euro market reaction: ingestion, lakehouse, evaluation"
 requires-python = ">=3.11"
-dependencies = ["httpx>=0.27", "selectolax>=0.3"]
+dependencies = ["httpx>=0.27", "selectolax>=0.3", "openpyxl>=3.1"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "respx>=0.21"]
+spark = ["pyspark==4.0.*", "delta-spark==4.0.*"]
 
 [project.scripts]
 ecblab = "ecblab.cli:main"

@@ -1,0 +1,127 @@
+"""End-to-end Bronze -> Silver on a tiny landing zone, with local Spark + Delta.
+
+Skipped when PySpark or Java 17/21 is not available (set JAVA_HOME; see .envrc.example).
+"""
+import io
+import os
+from datetime import date, datetime
+
+import openpyxl
+import pytest
+
+pyspark = pytest.importorskip("pyspark")
+if not os.environ.get("JAVA_HOME"):
+    pytest.skip("JAVA_HOME not set (Spark 4 needs Java 17 or 21)", allow_module_level=True)
+
+from ecblab.lake.bronze import build_bronze  # noqa: E402
+from ecblab.lake.checks import run_checks  # noqa: E402
+from ecblab.lake.core import Lake, get_spark  # noqa: E402
+from ecblab.lake.silver import build_silver  # noqa: E402
+from ecblab.landing import LandingZone  # noqa: E402
+
+
+def statement_page(body: str) -> bytes:
+    return (f'<html><main><div class="section"><h2>Christine Lagarde, President of the ECB</h2>{body}'
+            "</div></main></html>").encode()
+
+
+def eampd_xlsx() -> bytes:
+    wb = openpyxl.Workbook()
+    wb.remove(wb.active)
+    for sheet in ("Press Release Window", "Press Conference Window", "Monetary Event Window"):
+        ws = wb.create_sheet(sheet)
+        ws.append(["date", "OIS_2Y", "DE2Y", "EURUSD"])
+        ws.append([datetime(2024, 1, 25), -2.6, -2.7, 0.06])  # Excel date
+        ws.append(["07/03/2024", -1.0, -1.5, 0.10])  # 'dd/mm/yyyy' text, as in the 2025 rows
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory):
+    root = tmp_path_factory.mktemp("lab")
+    zone = LandingZone(root / "landing")
+
+    zone.write("ecb_statements", "2024-01-25", "u1", statement_page(
+        "<p>The Governing Council decided to keep rates unchanged. Inflation is 2.9 per cent.</p>"
+        "<h2>Inflation</h2><p>Inflation fell. Wages rose.</p><p>We are now ready to take your questions.</p>"
+        "<p>Question: Why?</p>"), ".html")
+    zone.write("ecb_statements", "2024-02-11", "u2", statement_page(  # not in the EA-MPD calendar
+        "<p>Results of the stress test.</p>"), ".html")
+    zone.write("ecb_statements", "2026-12-17", "u3", statement_page(  # after EA-MPD coverage
+        "<p>Rates are unchanged.</p><p>We are now ready to take your questions.</p>"), ".html")
+
+    # Two series whose CSVs order their columns differently (the real YC vs EXR files).
+    zone.write("ecb_market", "yc/2024", "m1",
+               b"KEY,FREQ,TIME_PERIOD,OBS_VALUE,OBS_STATUS\nYC,B,2024-01-24,2.663,A\nYC,B,2024-01-25,2.595,A\n", ".csv")
+    zone.write("ecb_market", "fx/2024", "m2",
+               b"KEY,TIME_PERIOD,OBS_VALUE,OBS_STATUS,TITLE\nFX,2024-01-01,,H,\"rate, USD\"\nFX,2024-01-25,1.0893,A,\"rate, USD\"\n", ".csv")
+    # Open-year refresh: same file re-landed later with a revised value.
+    zone.write("ecb_market", "yc/2024", "m1",
+               b"KEY,FREQ,TIME_PERIOD,OBS_VALUE,OBS_STATUS\nYC,B,2024-01-24,2.663,A\nYC,B,2024-01-25,2.600,A\n", ".csv")
+
+    zone.write("ecb_eampd", "Dataset_EA-MPD/abc", "u4", eampd_xlsx(), ".xlsx")
+
+    lake = Lake(get_spark("test"), landing_root=str(root / "landing"), base_path=str(root / "lake"))
+    first, second = build_bronze(lake), build_bronze(lake)
+    build_silver(lake)
+    return lake, first, second
+
+
+@pytest.fixture(scope="module")
+def lake(built):
+    return built[0]
+
+
+def rows(lake, table, order):
+    return [r.asDict() for r in lake.read("silver", table).orderBy(*order).collect()]
+
+
+def test_bronze_is_idempotent(built):
+    _, first, second = built
+    assert first == {"statements_raw": 3, "market_raw": 4, "eampd_raw": 18}
+    assert second == {"statements_raw": 0, "market_raw": 0, "eampd_raw": 0}
+
+
+def test_market_columns_matched_by_name_not_position(lake):
+    got = {(r["series"], r["obs_date"]): (r["value"], r["obs_status"], r["is_missing"])
+           for r in rows(lake, "market_daily", ["series", "obs_date"])}
+    assert got == {
+        ("fx", date(2024, 1, 1)): (None, "H", True),
+        ("fx", date(2024, 1, 25)): (1.0893, "A", False),
+        ("yc", date(2024, 1, 24)): (2.663, "A", False),
+        ("yc", date(2024, 1, 25)): (2.600, "A", False),  # the re-landed value wins
+    }
+
+
+def test_eampd_parses_both_date_formats_and_units(lake):
+    ea = rows(lake, "eampd_windows", ["event_date", "window", "instrument"])
+    assert {r["event_date"] for r in ea} == {date(2024, 1, 25), date(2024, 3, 7)}
+    units = {r["instrument"]: r["unit"] for r in ea}
+    assert units == {"OIS_2Y": "bp", "DE2Y": "bp", "EURUSD": "pct"}
+    assert len(ea) == 2 * 3 * 3
+
+
+def test_statements_policy_flag_and_boundary(lake):
+    st = {r["meeting_date"]: r for r in rows(lake, "statements", ["meeting_date"])}
+    assert st[date(2024, 1, 25)]["is_policy_meeting"] is True
+    assert st[date(2024, 2, 11)]["is_policy_meeting"] is False  # inside coverage, not in calendar
+    assert st[date(2026, 12, 17)]["is_policy_meeting"] is None  # after coverage: unknown
+    assert st[date(2024, 1, 25)]["boundary_rule"] == "closing_sentence"
+    assert st[date(2024, 1, 25)]["qa_text"] == "Question: Why?"
+
+
+def test_sentences_keep_order_and_headings(lake):
+    se = [r for r in rows(lake, "statement_sentences", ["sentence_id"]) if r["meeting_date"] == date(2024, 1, 25)]
+    assert [(r["sentence_id"], r["heading"], r["sentence"]) for r in se] == [
+        ("2024-01-25-0000", None, "The Governing Council decided to keep rates unchanged."),
+        ("2024-01-25-0001", None, "Inflation is 2.9 per cent."),
+        ("2024-01-25-0002", "Inflation", "Inflation fell."),
+        ("2024-01-25-0003", "Inflation", "Wages rose."),
+    ]
+
+
+def test_checks_pass(lake):
+    failed = [r for r in run_checks(lake) if not r.passed and "short" not in r.name]
+    assert failed == []

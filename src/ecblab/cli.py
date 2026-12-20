@@ -16,6 +16,7 @@ from datetime import date
 from pathlib import Path
 
 from ecblab.http import PoliteClient
+from ecblab.ingest.eampd import ingest_eampd
 from ecblab.ingest.market import ingest_market
 from ecblab.ingest.statements import IngestReport, ingest_statements
 from ecblab.landing import LandingZone
@@ -28,16 +29,24 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
 
     ingest = sub.add_parser("ingest", help="download raw data into the landing zone")
-    ingest.add_argument("what", choices=["statements", "market", "all"])
+    ingest.add_argument("what", choices=["statements", "market", "eampd", "all"])
     ingest.add_argument("--from", dest="start", type=int, default=1999)
     ingest.add_argument("--to", dest="end", type=int, default=date.today().year)
     ingest.add_argument("--force", action="store_true", help="re-download even if already landed")
+
+    lake = sub.add_parser("lake", help="build Delta tables from the landing zone")
+    lake.add_argument("action", choices=["build"])
+    lake.add_argument("--layer", choices=["bronze", "silver", "all"], default="all")
+    lake.add_argument("--path", type=Path, default=Path("data/lake"))
 
     args = parser.parse_args(argv)
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
+
+    if args.command == "lake":
+        return _lake(args)
 
     zone = LandingZone(args.landing)
     years = range(args.start, args.end + 1)
@@ -47,12 +56,34 @@ def main(argv: list[str] | None = None) -> int:
             reports["statements"] = ingest_statements(client, zone, years, force=args.force)
         if args.what in ("market", "all"):
             reports["market"] = ingest_market(client, zone, years, force=args.force)
+        if args.what in ("eampd", "all"):
+            reports["eampd"] = ingest_eampd(client, zone, force=args.force)
 
     for name, report in reports.items():
         print(f"{name}: {report.summary()}")
         for key, err in report.failed.items():
             print(f"  FAILED {key}: {err}")
     return 1 if any(r.failed for r in reports.values()) else 0
+
+
+def _lake(args: argparse.Namespace) -> int:
+    # Imported here: ingestion must not need Spark installed.
+    from ecblab.lake.bronze import build_bronze
+    from ecblab.lake.checks import run_checks
+    from ecblab.lake.core import Lake, get_spark
+    from ecblab.lake.silver import build_silver
+
+    lake = Lake(get_spark(), landing_root=str(args.landing.resolve()), base_path=str(args.path.resolve()))
+    if args.layer in ("bronze", "all"):
+        print("bronze:", build_bronze(lake))
+    if args.layer in ("silver", "all"):
+        print("silver:", build_silver(lake))
+        results = run_checks(lake)
+        for r in results:
+            print(f"  [{'PASS' if r.passed else 'FAIL'}] {r.name}: {r.detail}")
+        if not all(r.passed for r in results):
+            return 1
+    return 0
 
 
 if __name__ == "__main__":

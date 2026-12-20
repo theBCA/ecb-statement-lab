@@ -10,9 +10,9 @@ every claim is checked against market data.
 ## Status
 | Phase | What | State |
 |---|---|---|
-| 1 | Ingestion: statements + market series into a raw landing zone | done |
-| 2 | Lakehouse: Databricks, Delta, medallion (Bronze/Silver/Gold) | next |
-| 3 | SQL model: star schema for meetings, instruments, moves | |
+| 1 | Ingestion: statements, market series, EA-MPD into a raw landing zone | done |
+| 2 | Lakehouse: Delta Bronze + Silver, local Spark (Databricks-ready) | done |
+| 3 | SQL model: star schema for meetings, instruments, moves | next |
 | 4 | Data quality: expectations, contracts | |
 | 5 | Statement diff: sentence alignment | |
 | 6 | LLM labelling with a gold set and measured accuracy | |
@@ -27,8 +27,13 @@ Design notes per phase: [`docs/notes/`](docs/notes/).
 python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 .venv/bin/pytest
 .venv/bin/ecblab ingest all --from 1999    # ~7 min first time, seconds after
+
+# Lakehouse (needs Java 17/21, see .envrc.example)
+.venv/bin/pip install -e ".[dev,spark]"
+.venv/bin/ecblab lake build                 # Bronze + Silver + checks, ~12 s
 ```
 
 ## Data sources
 - ECB monetary policy statements, ecb.europa.eu
 - ECB Data Portal: euro area AAA yield curve (2y, 10y), EUR/USD reference rate
+- EA-MPD (Altavilla et al. 2019): intraday price changes around ECB announcements

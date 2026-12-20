@@ -6,7 +6,7 @@ In phase 2 Databricks Auto Loader reads this folder into Bronze Delta tables.
 
 Layout:
     <root>/<source>/<key><suffix>       raw file
-    <root>/<source>/_manifest.jsonl     one JSON line per write (append-only)
+    <root>/<source>/manifest.jsonl      one JSON line per write (append-only)
 
 Guarantees:
 - Atomic writes: a file is written to a temp name and renamed, so a crash never
@@ -25,7 +25,8 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-MANIFEST = "_manifest.jsonl"
+# No leading "_" or ".": Hadoop and Spark treat such files as hidden and skip them.
+MANIFEST = "manifest.jsonl"
 
 
 @dataclass(frozen=True)
