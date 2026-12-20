@@ -42,6 +42,18 @@ PARSED_SCHEMA = T.StructType(
         T.StructField("qa_text", T.StringType()),
         T.StructField("qa_paragraph_count", T.IntegerType()),
         T.StructField("parse_error", T.StringType()),
+        T.StructField(
+            "qa",
+            T.ArrayType(
+                T.StructType(
+                    [
+                        T.StructField("paragraph_idx", T.IntegerType()),
+                        T.StructField("role", T.StringType()),
+                        T.StructField("sentences", T.ArrayType(T.StringType())),
+                    ]
+                )
+            ),
+        ),
     ]
 )
 
@@ -52,17 +64,18 @@ def _parse_udf(html: str | None):
     A page that fails to parse becomes a row with parse_error set instead of
     killing the job: one broken page must not block 300 good ones.
     """
-    from ecblab.text.parse import parse_statement
+    from ecblab.text.parse import parse_statement, strip_turn_label
     from ecblab.text.sentences import split_sentences
 
     if html is None:
-        return (None, "none", [], None, 0, "empty html")
+        return (None, "none", [], None, 0, "empty html", [])
     try:
         p = parse_statement(html)
     except Exception as exc:  # noqa: BLE001 - recorded, surfaced by the checks
-        return (None, "none", [], None, 0, f"{type(exc).__name__}: {exc}")
+        return (None, "none", [], None, 0, f"{type(exc).__name__}: {exc}", [])
     paragraphs = [(x.idx, x.heading, x.text, split_sentences(x.text)) for x in p.paragraphs]
-    return (p.speakers, p.boundary_rule, paragraphs, "\n\n".join(p.qa_paragraphs), len(p.qa_paragraphs), None)
+    qa = [(i, role, split_sentences(strip_turn_label(t))) for i, (t, role) in enumerate(zip(p.qa_paragraphs, p.qa_roles, strict=True))]
+    return (p.speakers, p.boundary_rule, paragraphs, "\n\n".join(p.qa_paragraphs), len(p.qa_paragraphs), None, qa)
 
 
 parse_statement_udf = F.udf(_parse_udf, PARSED_SCHEMA)
@@ -136,6 +149,7 @@ def build_statements(lake: Lake, eampd: DataFrame) -> DataFrame:
             .alias("is_policy_meeting"),
             F.col("p.parse_error").alias("parse_error"),
             F.col("p.paragraphs").alias("paragraphs"),
+            F.col("p.qa").alias("qa"),
             "source_sha256",
             "fetched_at",
         )
@@ -161,6 +175,28 @@ def build_sentences(statements: DataFrame) -> DataFrame:
             "sentence_id", "meeting_date", "sentence_seq", "paragraph_idx", "sentence_idx",
             "heading", "sentence", "n_chars", "is_boilerplate",
         )
+    )
+
+
+def build_qa_sentences(statements: DataFrame) -> DataFrame:
+    """Press-conference Q&A, one row per sentence, with the speaker role.
+
+    role = 'question' (journalist) or 'answer' (ECB). Only answers are labelled: the
+    market listens to what the ECB says, a question's tone is the journalist's.
+    """
+    paras = statements.select("meeting_date", F.explode("qa").alias("p"))
+    sents = paras.select(
+        "meeting_date",
+        F.col("p.paragraph_idx").alias("paragraph_idx"),
+        F.col("p.role").alias("role"),
+        F.posexplode("p.sentences").alias("sentence_idx", "sentence"),
+    )
+    order = Window.partitionBy("meeting_date").orderBy("paragraph_idx", "sentence_idx")
+    return (
+        sents.withColumn("qa_seq", F.row_number().over(order) - 1)
+        .withColumn("qa_sentence_id", F.format_string("%s#Q%05d", F.col("meeting_date").cast("string"), "qa_seq"))
+        .withColumn("n_chars", F.length("sentence"))
+        .select("qa_sentence_id", "meeting_date", "qa_seq", "paragraph_idx", "sentence_idx", "role", "sentence", "n_chars")
     )
 
 
@@ -274,6 +310,7 @@ def build_silver(lake: Lake) -> dict[str, int]:
     counts["sentence_alignment"] = lake.overwrite(
         build_sentence_alignment(statements, sentences), "silver", "sentence_alignment"
     )
+    counts["qa_sentences"] = lake.overwrite(build_qa_sentences(statements), "silver", "qa_sentences")
     counts["market_daily"] = lake.overwrite(build_market_daily(lake), "silver", "market_daily")
     # /Volumes paths are mounted on Databricks compute, so a plain exists() works there too.
     if os.path.exists(lake.landing(*CHANGE_LABEL_FILE)):

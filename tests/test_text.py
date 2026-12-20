@@ -114,3 +114,27 @@ def test_validate_xlsx():
         validate_xlsx(_xlsx(["Notes", "Press Release Window"]))
     with pytest.raises(ValueError, match="zip signature"):
         validate_xlsx(b"<html>moved</html>")
+
+
+def test_qa_roles_labelled_era_continuation_and_bold_era():
+    old = page("<h2>Willem F. Duisenberg, President</h2><p>Rates are unchanged.</p>",
+               "<h2>Transcript of the questions asked</h2>"
+               "<p>Question: Will you cut?</p><p>Also, a second point.</p>"
+               "<p>Duisenberg: No.</p><p>We see no need.</p>"
+               "<p>Question: And the euro?</p><p>Question: One more?</p><p>Duisenberg: Fine.</p>")
+    r = parse_statement(old)
+    assert r.qa_roles == ["question", "question", "answer", "answer", "question", "question", "answer"]
+    new = page("<h2>Christine Lagarde, President</h2><p>Rates are unchanged.</p>"
+               "<p>We are now ready to take your questions.</p><p>* * *</p>"
+               "<p><strong>Is the window closing?</strong></p><p>Question time is short, but no.</p>"
+               "<p><strong>On wages?</strong></p><p>Wages are easing.</p>")
+    r = parse_statement(new)
+    assert r.qa_roles == ["question", "answer", "question", "answer"]
+
+
+def test_strip_turn_label():
+    from ecblab.text.parse import strip_turn_label
+    assert strip_turn_label("Question: Mr. President, why?") == "Mr. President, why?"
+    assert strip_turn_label("President Draghi: Thank you.") == "Thank you."
+    assert strip_turn_label("Duisenberg: Well, no.") == "Well, no."
+    assert strip_turn_label("Wages are easing: slowly.") == "Wages are easing: slowly."

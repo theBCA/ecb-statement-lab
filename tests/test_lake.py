@@ -49,7 +49,7 @@ def built(tmp_path_factory):
     zone.write("ecb_statements", "2024-01-25", "u1", statement_page(
         "<p>The Governing Council decided to keep rates unchanged. Inflation is 2.9 per cent.</p>"
         "<h2>Inflation</h2><p>Inflation fell. Wages rose.</p><p>We are now ready to take your questions.</p>"
-        "<p>Question: Why?</p>"), ".html")
+        "<p>Question: Why?</p><p>Lagarde: Because inflation fell.</p>"), ".html")
     zone.write("ecb_statements", "2024-02-11", "u2", statement_page(  # not in the EA-MPD calendar
         "<p>Results of the stress test.</p>"), ".html")
     zone.write("ecb_statements", "2026-12-17", "u3", statement_page(  # after EA-MPD coverage
@@ -127,7 +127,7 @@ def test_statements_policy_flag_and_boundary(lake):
     assert st[date(2024, 2, 11)]["is_policy_meeting"] is False  # inside coverage, not in calendar
     assert st[date(2026, 12, 17)]["is_policy_meeting"] is None  # after coverage: unknown
     assert st[date(2024, 1, 25)]["boundary_rule"] == "closing_sentence"
-    assert st[date(2024, 1, 25)]["qa_text"] == "Question: Why?"
+    assert st[date(2024, 1, 25)]["qa_text"] == "Question: Why?\n\nLagarde: Because inflation fell."
 
 
 def test_sentences_keep_order_and_headings(lake):

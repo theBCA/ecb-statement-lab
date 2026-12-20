@@ -43,6 +43,12 @@ WS_RE = re.compile(r"\s+")
 # ends by handing over: "But now, Mr. President, the floor is yours."
 HANDOVER_RE = re.compile(r"\bthe floor is yours\b", re.I)
 HANDOVER_SEARCH_LIMIT = 30  # only near the top of the page
+# Q&A roles. Early transcripts label turns ("Question: ...", "Duisenberg: ...") and a
+# turn can span paragraphs, so an unlabelled paragraph continues the previous turn.
+# Later transcripts print each question paragraph in bold and leave answers plain.
+SPEAKER_RE = re.compile(r"^(?:(?:President|Vice-President|Mr\.?|Ms\.?|Mrs\.?)\s+)?[A-Z][\w'’.\-]+(?: [A-Z][\w'’.\-]+){0,2}:\s")
+QUESTION_LABEL_RE = re.compile(r"^question\s*\d*\s*:", re.I)
+NO_WORDS_RE = re.compile(r"^[\W\d_]*$")
 
 
 @dataclass(frozen=True)
@@ -57,6 +63,7 @@ class ParsedStatement:
     speakers: str
     paragraphs: list[Paragraph] = field(default_factory=list)
     qa_paragraphs: list[str] = field(default_factory=list)
+    qa_roles: list[str] = field(default_factory=list)  # "question" | "answer", parallel to qa_paragraphs
     guest_paragraphs: list[str] = field(default_factory=list)  # host's welcome address
     boundary_rule: str = "none"
 
@@ -92,12 +99,13 @@ def parse_statement(html: bytes | str) -> ParsedStatement:
     result = ParsedStatement(speakers=speakers, boundary_rule="qa_section" if qa_sections else "none")
     heading: str | None = None
     in_qa = False
+    qa_nodes = []
     for node in blocks:
         text = clean(node.text())
         if not text or BOILERPLATE_RE.search(text) or text == speakers:
             continue
         if in_qa:
-            result.qa_paragraphs.append(text)
+            qa_nodes.append((node, text))
             continue
         if node.tag in ("h2", "h3", "h4"):
             # The speaker line (first h2) was skipped above. Since 2022 the topic
@@ -113,17 +121,45 @@ def parse_statement(html: bytes | str) -> ParsedStatement:
             if result.boundary_rule == "none":
                 result.boundary_rule = "first_question"
             in_qa = True
-            result.qa_paragraphs.append(text)
+            qa_nodes.append((node, text))
             continue
         result.paragraphs.append(Paragraph(idx=len(result.paragraphs), heading=heading, text=text))
 
     _split_off_guest_address(result)
 
     for s in qa_sections:
-        result.qa_paragraphs.extend(
-            t for n in s.css("p") if (t := clean(n.text())) and not BOILERPLATE_RE.search(t)
-        )
+        qa_nodes.extend((n, t) for n in s.css("p") if (t := clean(n.text())) and not BOILERPLATE_RE.search(t))
+    _assign_roles(result, qa_nodes)
     return result
+
+
+def strip_turn_label(text: str) -> str:
+    """'Question: Mr. President, ...' -> 'Mr. President, ...'; 'Duisenberg: Well, ...' -> 'Well, ...'."""
+    m = QUESTION_LABEL_RE.match(text) or SPEAKER_RE.match(text)
+    return text[m.end():].strip() if m else text
+
+
+def _is_bold(node, text: str) -> bool:
+    bold = "".join(b.text() for b in node.css("strong, b"))
+    return bool(bold) and len(clean(bold)) >= 0.9 * len(text)
+
+
+def _assign_roles(result: ParsedStatement, qa_nodes: list) -> None:
+    """Label each Q&A paragraph as a journalist's question or an ECB answer."""
+    # Labelled era: several "Question:" turns. One answer that happens to begin with the
+    # word "Question" must not switch a bold-era page into continuation mode.
+    labelled = sum(bool(QUESTION_LABEL_RE.search(t)) for _, t in qa_nodes) >= 3
+    role = "question"  # the transcript opens with a question
+    for node, text in qa_nodes:
+        if NO_WORDS_RE.match(text):  # "* * *" separators
+            continue
+        if QUESTION_LABEL_RE.search(text) or _is_bold(node, text):
+            role = "question"
+        elif SPEAKER_RE.match(text) or not labelled:
+            role = "answer"
+        # else: labelled era, unlabelled paragraph -> continues the current turn
+        result.qa_paragraphs.append(text)
+        result.qa_roles.append(role)
 
 
 def _split_off_guest_address(result: ParsedStatement) -> None:

@@ -13,6 +13,7 @@ qa_paragraph_count = { type = "int" }
 is_policy_meeting  = { type = "boolean" }
 parse_error        = { type = "string" }
 paragraphs         = { type = "array" }
+qa                 = { type = "array" }
 source_sha256      = { type = "string", nullable = false }
 fetched_at         = { type = "timestamp", nullable = false }
 n_chars            = { type = "int" }

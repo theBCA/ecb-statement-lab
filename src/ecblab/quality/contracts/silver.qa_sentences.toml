@@ -1,0 +1,44 @@
+table = "silver.qa_sentences"
+description = "Press-conference Q&A split into sentences, with the speaker role (journalist question or ECB answer)."
+
+[columns]
+qa_sentence_id = { type = "string", nullable = false }
+meeting_date   = { type = "date", nullable = false }
+qa_seq         = { type = "int", nullable = false }
+paragraph_idx  = { type = "int", nullable = false }
+sentence_idx   = { type = "int", nullable = false }
+role           = { type = "string", nullable = false }
+sentence       = { type = "string", nullable = false }
+n_chars        = { type = "int", nullable = false }
+
+[[checks]]
+name = "qa_sentence_id unique"
+unique = ["qa_sentence_id"]
+
+[[checks]]
+name = "role is question or answer"
+accepted_values = { column = "role", values = ["question", "answer"] }
+
+[[checks]]
+name = "every sentence belongs to a statement"
+references = { column = "meeting_date", to = "silver.statements" }
+
+[[checks]]
+name = "every transcript has questions and answers"
+sql = """
+SELECT meeting_date FROM {{ this }} GROUP BY meeting_date
+HAVING count_if(role = 'question') = 0 OR count_if(role = 'answer') = 0
+"""
+
+[[checks]]
+name = "answers are most of the transcript"
+severity = "warn"
+sql = """
+SELECT meeting_date, sum(CASE WHEN role = 'answer' THEN n_chars END) / sum(n_chars) AS share
+FROM {{ this }} GROUP BY meeting_date
+HAVING sum(CASE WHEN role = 'answer' THEN n_chars END) / sum(n_chars) NOT BETWEEN 0.4 AND 0.97
+"""
+
+[volume]
+max_drop_pct = 5
+severity = "error"
