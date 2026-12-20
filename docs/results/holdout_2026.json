@@ -1,0 +1,175 @@
+{
+  "frozen_at": "2026-12-20T18:12:00+00:00",
+  "code_commit": "fdfef363699f4193d18c0b9110bdb771dec79c85",
+  "snapshot_built_at": "2026-12-20T17:17:20.291554",
+  "criteria": "Decided before any holdout outcome was seen.\n1. Direction: slope of realised move on predicted move across holdout meetings > 0.\n2. Accuracy: text model MSE below baseline MSE (out-of-sample R2 vs baseline > 0).\n3. Sign: hit rate on meetings with |move| >= 1 bp, with a one-sided binomial p-value vs 50%.\nThe holdout is small (9 meetings), so it can contradict phase 7 (wrong-sign slope, worse\nthan baseline) far more easily than confirm it: 8 of 9 sign hits are needed for p < 0.05.\nA result in line with phase 7 is reported as 'consistent', not as confirmation.",
+  "min_move_bp": 1.0,
+  "meetings": [
+    {
+      "meeting_date": "2025-12-18",
+      "president": "Christine Lagarde",
+      "stance_shift": 0.1923,
+      "projection": true,
+      "n_labels": 104,
+      "label_hash": "94f23d918502e75c"
+    },
+    {
+      "meeting_date": "2026-02-05",
+      "president": "Christine Lagarde",
+      "stance_shift": -0.0556,
+      "projection": false,
+      "n_labels": 90,
+      "label_hash": "2dee9f0fc593e4a1"
+    },
+    {
+      "meeting_date": "2026-03-19",
+      "president": "Christine Lagarde",
+      "stance_shift": 0.0625,
+      "projection": true,
+      "n_labels": 112,
+      "label_hash": "d8f7e900c4db20ea"
+    },
+    {
+      "meeting_date": "2026-04-30",
+      "president": "Christine Lagarde",
+      "stance_shift": -0.0099,
+      "projection": false,
+      "n_labels": 101,
+      "label_hash": "2737bb49a077b952"
+    },
+    {
+      "meeting_date": "2026-06-11",
+      "president": "Christine Lagarde",
+      "stance_shift": 0.0638,
+      "projection": true,
+      "n_labels": 94,
+      "label_hash": "1c8201dc7c822c0c"
+    },
+    {
+      "meeting_date": "2026-07-23",
+      "president": "Christine Lagarde",
+      "stance_shift": -0.0686,
+      "projection": false,
+      "n_labels": 102,
+      "label_hash": "b319e0e84f3de19f"
+    },
+    {
+      "meeting_date": "2026-09-10",
+      "president": "Christine Lagarde",
+      "stance_shift": 0.1429,
+      "projection": true,
+      "n_labels": 98,
+      "label_hash": "c1ad0947ff6220ba"
+    },
+    {
+      "meeting_date": "2026-10-29",
+      "president": "Christine Lagarde",
+      "stance_shift": -0.1383,
+      "projection": false,
+      "n_labels": 94,
+      "label_hash": "208e0ecacc559efd"
+    },
+    {
+      "meeting_date": "2026-12-17",
+      "president": "Christine Lagarde",
+      "stance_shift": -0.019,
+      "projection": true,
+      "n_labels": 105,
+      "label_hash": "50ec3dfc2453b336"
+    }
+  ],
+  "models": {
+    "intraday": {
+      "outcome": "ois2y_conference_bp",
+      "n_train": 263,
+      "train_window": [
+        "1999-12-02",
+        "2025-10-30"
+      ],
+      "coef_stance_shift": 5.5798,
+      "p_stance_shift": 0.019,
+      "params_text": {
+        "const": -0.586419,
+        "stance_shift": 5.579785,
+        "projection": 1.539133,
+        "pres_Jean-Claude Trichet": -0.823054,
+        "pres_Mario Draghi": 0.14388,
+        "pres_Wim Duisenberg": 0.993258
+      },
+      "params_base": {
+        "const": -0.443095,
+        "projection": 1.481605,
+        "pres_Jean-Claude Trichet": -0.840988,
+        "pres_Mario Draghi": 0.123987,
+        "pres_Wim Duisenberg": 0.847823
+      },
+      "pred_text": [
+        2.0257,
+        -0.8967,
+        1.3014,
+        -0.6417,
+        1.3087,
+        -0.9692,
+        1.7501,
+        -1.3581,
+        0.8467
+      ],
+      "pred_base": [
+        1.0385,
+        -0.4431,
+        1.0385,
+        -0.4431,
+        1.0385,
+        -0.4431,
+        1.0385,
+        -0.4431,
+        1.0385
+      ]
+    },
+    "daily": {
+      "outcome": "aaa2y_daily_bp",
+      "n_train": 208,
+      "train_window": [
+        "2004-10-07",
+        "2025-10-30"
+      ],
+      "coef_stance_shift": 7.6089,
+      "p_stance_shift": 0.0139,
+      "params_text": {
+        "const": -0.675713,
+        "stance_shift": 7.608928,
+        "projection": 2.967971,
+        "pres_Jean-Claude Trichet": -0.822409,
+        "pres_Mario Draghi": -0.797632
+      },
+      "params_base": {
+        "const": -0.458738,
+        "projection": 2.846463,
+        "pres_Jean-Claude Trichet": -0.899456,
+        "pres_Mario Draghi": -0.828394
+      },
+      "pred_text": [
+        3.7555,
+        -1.0988,
+        2.7678,
+        -0.751,
+        2.7777,
+        -1.1977,
+        3.3796,
+        -1.728,
+        2.1477
+      ],
+      "pred_base": [
+        2.3877,
+        -0.4587,
+        2.3877,
+        -0.4587,
+        2.3877,
+        -0.4587,
+        2.3877,
+        -0.4587,
+        2.3877
+      ]
+    }
+  }
+}
