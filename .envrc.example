@@ -1,4 +1,4 @@
 # Local Spark needs Java 17 or 21 (Spark 4.0 + Hadoop break on Java 24).
 export JAVA_HOME="$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home"
 # Databricks workspace (Free Edition). Auth is OAuth in the browser; no token here.
-export DATABRICKS_HOST="https://dbc-4bbe6090-2c4a.cloud.databricks.com"
+export DATABRICKS_HOST="https://<your-workspace>.cloud.databricks.com"
