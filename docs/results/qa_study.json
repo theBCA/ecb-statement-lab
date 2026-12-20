@@ -1,0 +1,84 @@
+{
+  "n": 255,
+  "window": [
+    "1999-12-02",
+    "2025-10-30"
+  ],
+  "sd_qa_net": 0.1455,
+  "h3": {
+    "name": "H3 qa_net, full sample",
+    "term": "qa_net",
+    "coef": 8.627,
+    "se": 4.0758,
+    "t": 2.1166,
+    "p": 0.0343,
+    "n": 255,
+    "r2": 0.1172,
+    "r2_base": 0.0891
+  },
+  "h3b": {
+    "name": "H3b qa_net, from Nov 2011",
+    "term": "qa_net",
+    "coef": -1.7973,
+    "se": 4.6578,
+    "t": -0.3859,
+    "p": 0.6996,
+    "n": 125,
+    "r2": 0.0959,
+    "r2_base": 0.0932
+  },
+  "oos": {
+    "n": 171,
+    "oos_r2_vs_phase7": -0.038,
+    "sign_hit_rate": 0.516,
+    "sign_hit_rate_phase7": 0.656,
+    "n_sign": 93
+  },
+  "robustness": [
+    {
+      "name": "H3 outcome DE2Y",
+      "term": "qa_net",
+      "coef": 12.2794,
+      "se": 4.6585,
+      "t": 2.6359,
+      "p": 0.0084,
+      "n": 255,
+      "r2": 0.1358,
+      "r2_base": 0.0874
+    },
+    {
+      "name": "H3 policy-topic qa_net",
+      "term": "qa_net_policy",
+      "coef": 2.1638,
+      "se": 1.6312,
+      "t": 1.3266,
+      "p": 0.1847,
+      "n": 254,
+      "r2": 0.0984,
+      "r2_base": 0.089
+    },
+    {
+      "name": "H3 without qa_net_prev",
+      "term": "qa_net",
+      "coef": 2.0654,
+      "se": 2.7171,
+      "t": 0.7602,
+      "p": 0.4472,
+      "n": 255,
+      "r2": 0.087,
+      "r2_base": 0.0835
+    },
+    {
+      "name": "H3b without qa_net_prev",
+      "term": "qa_net",
+      "coef": -0.7242,
+      "se": 2.9899,
+      "t": -0.2422,
+      "p": 0.8086,
+      "n": 125,
+      "r2": 0.0942,
+      "r2_base": 0.0932
+    }
+  ],
+  "decision": "not confirmed"
+}

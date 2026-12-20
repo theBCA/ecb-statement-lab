@@ -20,6 +20,7 @@ every claim is checked against market data.
 | 8 | Serving: DuckDB snapshot, FastAPI, MCP server; Claude assistant over the tools (14/14 on a computed question set) | done |
 | 9 | CI (lint, tests, Terraform checks), Databricks Asset Bundle job (deployed, serverless run 4 min, results match local), Terraform-managed Unity Catalog | done |
 | + | Pre-registered 2026 holdout (9 unseen meetings, predictions pushed before outcomes): daily test consistent, not significant; intraday test pending EA-MPD | running |
+| + | Press-conference Q&A: 40k ECB answer sentences labelled; pre-registered test **not confirmed** (no post-2011 effect, out-of-sample worse) — [note 11](docs/notes/11-qa-stance.md) | done |
 
 Design notes per phase: [`docs/notes/`](docs/notes/).
 

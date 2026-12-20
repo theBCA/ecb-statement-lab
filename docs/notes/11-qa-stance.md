@@ -54,3 +54,51 @@ regression uses OLS with HC3 errors.
 - **Contradicted:** a negative coefficient.
 
 Any test added after seeing results is labelled exploratory.
+
+## Results (2026-12-20, labelled after the plan was committed)
+
+**Labelling.**
+- 40,323 answer sentences in 2,017 packs, 0 failures, about 1h50m on the subscription
+  ($2.94 API-equivalent).
+- One sentence came back with a null stance ("This has gone down."). It is counted as
+  `irrelevant`, so it cannot move the score.
+- The lake build runs 146 contract checks: 145 pass, plus the known EA-MPD warning.
+
+**Sample.** 255 meetings, 1999-12-02 … 2025-10-30. The SD of `qa_net` is 0.146.
+
+| Test | coef | p | n |
+|---|---|---|---|
+| **H3** qa_net, full sample | +8.63 | 0.034 | 255 |
+| **H3b** qa_net, from Nov 2011 | −1.80 | 0.700 | 125 |
+| Robustness: outcome DE 2y | +12.28 | 0.008 | 255 |
+| Robustness: policy-topic qa_net | +2.16 | 0.185 | 254 |
+| Robustness: without qa_net_prev | +2.07 | 0.447 | 255 |
+| Robustness: H3b without qa_net_prev | −0.72 | 0.809 | 125 |
+
+**Out-of-sample, 2008 on** (n 171):
+- OOS R² vs the phase 7 model: **−0.038**. Adding the Q&A terms makes the forecasts worse.
+- Sign hit rate on moves ≥ 1 bp: 51.6% vs 65.6% for phase 7 (n 93).
+
+**Decision (pre-registered rule): not confirmed.** H3 is positive with p < 0.05, but the
+out-of-sample gain is negative.
+
+**Reading.**
+- The question that motivated this note was whether the post-2011 news moved into the
+  answers. With this measure, the answer is no: H3b is flat.
+- The full-sample effect appears only when `qa_net_prev` is in the model. So what
+  carries information is the *change* in answer tone from one meeting to the next, not
+  its level, and mostly before 2011. That is the same period where the statement score
+  already worked.
+- With a 1×4 test family, p 0.034 would not survive a Bonferroni correction either.
+- A sentence-level tone count over a whole Q&A is probably too blunt. Most answers
+  explain rather than signal, and the market reacts to one or two lines.
+
+**Deviation from the plan.** The plan said to freeze 2026 intraday predictions from the
+H3 model. They were not frozen: the model failed its own out-of-sample criterion on
+training data, so a holdout of 9 meetings could not overturn the decision. This is
+recorded here rather than done silently.
+
+**Kept.** `silver.qa_sentences`, `silver.qa_label` and `gold.meeting_qa_stance` stay in
+the lake. The assistant can query them, and they are the input for a sharper Q&A
+measure. One candidate is to score only the answers to questions about the rate path.
+Any such measure would be a new, separately pre-registered test.

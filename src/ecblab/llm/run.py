@@ -67,7 +67,10 @@ def collect_qa(items: list[Item], model: str, effort: str, cache: Cache) -> list
         for it in pack:
             r = hit["results"][it.id]
             rows.append({"qa_sentence_id": it.id, "meeting_date": it.id.split("#")[0],
-                         "stance": r["after_stance"], "topic": r["topic"], "model": model, "effort": effort})
+                         # The schema allows null (an absent sentence); here the sentence always
+                         # exists, so a null means "no stance": counted as irrelevant (1 of 40,323).
+                         "stance": r["after_stance"] or "irrelevant", "topic": r["topic"],
+                         "model": model, "effort": effort})
     return rows
 
 
