@@ -20,7 +20,7 @@ def page(*sections: str) -> str:
 def test_era1_qa_in_its_own_section():
     html = page(
         "<h2>Willem F. Duisenberg, President of the ECB</h2>"
-        "<p>With the transcript of the questions and answers</p>"
+        "<p>With a transcript of the questions and answers</p>"
         "<p>Rates are unchanged.</p><p>Inflation is subdued.</p>",
         "<h2>Transcript of the questions asked and the answers given</h2>"
         "<p>Question: Why?</p><p>Duisenberg: Because.</p>",

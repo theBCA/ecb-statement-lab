@@ -14,7 +14,8 @@ if not os.environ.get("JAVA_HOME"):
     pytest.skip("JAVA_HOME not set (Spark 4 needs Java 17 or 21)", allow_module_level=True)
 
 from ecblab.lake.bronze import build_bronze  # noqa: E402
-from ecblab.lake.checks import run_checks  # noqa: E402
+from ecblab.gold.runner import build_gold  # noqa: E402
+from ecblab.lake.checks import run_checks, run_gold_checks  # noqa: E402
 from ecblab.lake.core import Lake, get_spark  # noqa: E402
 from ecblab.lake.silver import build_silver  # noqa: E402
 from ecblab.landing import LandingZone  # noqa: E402
@@ -66,6 +67,7 @@ def built(tmp_path_factory):
     lake = Lake(get_spark("test"), landing_root=str(root / "landing"), base_path=str(root / "lake"))
     first, second = build_bronze(lake), build_bronze(lake)
     build_silver(lake)
+    build_gold(lake)
     return lake, first, second
 
 
@@ -125,3 +127,46 @@ def test_sentences_keep_order_and_headings(lake):
 def test_checks_pass(lake):
     failed = [r for r in run_checks(lake) if not r.passed and "short" not in r.name]
     assert failed == []
+
+
+# ---------- gold ----------
+
+def gold(lake, table, order):
+    return [r.asDict() for r in lake.read("gold", table).orderBy(*order).collect()]
+
+
+def test_window_scd2_join_picks_the_version_valid_on_the_event_date(lake):
+    rows = gold(lake, "fact_market_reaction", ["meeting_key", "window_key", "instrument_key"])
+    # Both fixture events are in 2024, after the July 2022 change: version 2 only.
+    assert {r["window_key"] for r in rows} == {"press_release_v2", "press_conference_v2", "monetary_event_v2"}
+    assert len(rows) == 2 * 3 * 3
+
+
+def test_dim_meeting_merges_calendar_and_pages(lake):
+    m = {r["meeting_date"]: r for r in gold(lake, "dim_meeting", ["meeting_date"])}
+    assert set(m) == {date(2024, 1, 25), date(2024, 2, 11), date(2024, 3, 7), date(2026, 12, 17)}
+    assert (m[date(2024, 3, 7)]["in_eampd"], m[date(2024, 3, 7)]["has_statement"]) == (True, False)
+    assert m[date(2024, 2, 11)]["is_policy_meeting"] is False
+    assert m[date(2026, 12, 17)]["is_policy_meeting"] is None
+    assert {r["president"] for r in m.values()} == {"Christine Lagarde"}
+    assert m[date(2024, 1, 25)]["chaired_by_president"] is True
+
+
+def test_daily_move_is_an_as_of_join_with_a_lookback_cap(lake):
+    rows = gold(lake, "fact_daily_move", ["meeting_key", "instrument_key"])
+    # yc: 2024-01-24 -> 2024-01-25 (re-landed 2.600): -6.3 bp.
+    # fx: the only earlier value is a holiday (missing) 24 days before: no row.
+    assert [(r["instrument_key"], r["prev_date"], round(r["change"], 6)) for r in rows] == [
+        ("yc", date(2024, 1, 24), -6.3)]
+
+
+def test_meeting_reaction_pivots_one_row_per_meeting(lake):
+    rows = gold(lake, "meeting_reaction", ["meeting_date"])
+    by_date = {r["meeting_date"]: r for r in rows}
+    assert set(by_date) == {date(2024, 1, 25), date(2026, 12, 17)}  # has a statement, not a non-policy event
+    r = by_date[date(2024, 1, 25)]
+    assert (r["ois2y_release_bp"], r["de2y_conference_bp"], r["eurusd_conference_pct"]) == (-2.6, -2.7, 0.06)
+
+
+def test_gold_checks_pass(lake):
+    assert [r for r in run_gold_checks(lake) if not r.passed] == []

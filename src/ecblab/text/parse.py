@@ -36,7 +36,7 @@ CLOSING_RE = re.compile(
 QUESTION_RE = re.compile(r"^question\b", re.I)
 QA_HEADING_RE = re.compile(r"transcript of the questions", re.I)
 BOILERPLATE_RE = re.compile(
-    r"^(reproduction is permitted|jump to the transcript|with the transcript of the questions)", re.I
+    r"^(reproduction is permitted|jump to the transcript|with (?:the|a) transcript of the questions)", re.I
 )
 WS_RE = re.compile(r"\s+")
 # Meetings outside Frankfurt open with the host governor's welcome address, which

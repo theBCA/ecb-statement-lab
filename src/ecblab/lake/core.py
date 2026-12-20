@@ -72,6 +72,12 @@ class Lake:
         assert self.base_path is not None
         return str(Path(self.base_path, layer, table))
 
+    def sql_ref(self, layer: str, table: str) -> str:
+        """How SQL refers to a table: catalog.layer.table, or delta.`/path` locally."""
+        if self.catalog:
+            return f"`{self.catalog}`.`{layer}`.`{table}`"
+        return f"delta.`{self._ref(layer, table)}`"
+
     def exists(self, layer: str, table: str) -> bool:
         from delta.tables import DeltaTable
 

@@ -20,6 +20,9 @@ ecblab = "ecblab.cli:run"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+ecblab = ["gold/models/*.sql"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 

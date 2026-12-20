@@ -36,7 +36,7 @@ def main(argv: list[str] | None = None) -> int:
 
     lake = sub.add_parser("lake", help="build Delta tables from the landing zone")
     lake.add_argument("action", choices=["build"])
-    lake.add_argument("--layer", choices=["bronze", "silver", "all"], default="all")
+    lake.add_argument("--layer", choices=["bronze", "silver", "gold", "all"], default="all")
     lake.add_argument("--path", type=Path, default=Path("data/lake"), help="local Delta root")
     lake.add_argument("--catalog", help="Unity Catalog name (Databricks); replaces --path")
 
@@ -77,7 +77,8 @@ def main(argv: list[str] | None = None) -> int:
 def _lake(args: argparse.Namespace) -> int:
     # Imported here: ingestion must not need Spark installed.
     from ecblab.lake.bronze import build_bronze
-    from ecblab.lake.checks import run_checks
+    from ecblab.gold.runner import build_gold
+    from ecblab.lake.checks import run_checks, run_gold_checks
     from ecblab.lake.core import Lake, get_spark
     from ecblab.lake.silver import build_silver
 
@@ -88,14 +89,16 @@ def _lake(args: argparse.Namespace) -> int:
         lake = Lake(get_spark(), landing_root=landing, base_path=str(args.path.resolve()))
     if args.layer in ("bronze", "all"):
         print("bronze:", build_bronze(lake))
+    results = []
     if args.layer in ("silver", "all"):
         print("silver:", build_silver(lake))
-        results = run_checks(lake)
-        for r in results:
-            print(f"  [{'PASS' if r.passed else 'FAIL'}] {r.name}: {r.detail}")
-        if not all(r.passed for r in results):
-            return 1
-    return 0
+        results += run_checks(lake)
+    if args.layer in ("gold", "all"):
+        print("gold:", build_gold(lake))
+        results += run_gold_checks(lake)
+    for r in results:
+        print(f"  [{'PASS' if r.passed else 'FAIL'}] {r.name}: {r.detail}")
+    return 0 if all(r.passed for r in results) else 1
 
 
 def _dbx(args: argparse.Namespace) -> int:
