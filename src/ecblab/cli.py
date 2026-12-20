@@ -78,7 +78,8 @@ def main(argv: list[str] | None = None) -> int:
     study = sub.add_parser("study", help="phase 7 event study on gold.meeting_reaction")
     study.add_argument("--path", type=Path, default=Path("data/lake"), help="local Delta root")
     study.add_argument("--catalog", help="Unity Catalog name (Databricks); replaces --path")
-    study.add_argument("--out", type=Path, default=Path("docs/results/event_study.json"))
+    study.add_argument("--out", type=Path, default=None, help="default docs/results/event_study.json (qa_study.json with --qa)")
+    study.add_argument("--qa", action="store_true", help="pre-registered press-conference Q&A test (note 11)")
 
     dbx = sub.add_parser("dbx", help="Databricks: login check, setup, upload, run")
     dbx.add_argument("action", choices=["whoami", "setup", "upload", "run"])
@@ -319,11 +320,26 @@ def _holdout(args: argparse.Namespace) -> int:
 def _study(args: argparse.Namespace) -> int:
     import json as _json
 
+    df = _make_lake(args).read("gold", "meeting_reaction").toPandas()
+    if args.qa:
+        from ecblab.analysis.qa_study import run as run_qa
+
+        res = run_qa(df)
+        out = args.out or Path("docs/results/qa_study.json")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(_json.dumps(res, indent=2) + "\n")
+        for f in [res["h3"], res["h3b"], *res["robustness"]]:
+            print(f"{f['name']:<36} coef {f['coef']:>8.3f}  t {f['t']:>6.2f}  p {f['p']:.3f}  n {f['n']}")
+        print(_json.dumps(res["oos"], indent=2))
+        print("decision (pre-registered rule):", res["decision"])
+        return 0
+
     from ecblab.analysis.event_study import run
 
-    res = run(_make_lake(args).read("gold", "meeting_reaction").toPandas())
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(_json.dumps(res, indent=2) + "\n")
+    res = run(df)
+    out = args.out or Path("docs/results/event_study.json")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(_json.dumps(res, indent=2) + "\n")
     for key in ("h1", "h2", "robustness", "exploratory"):
         for f in res[key]:
             print(f"{f['name']:<44} coef {f['coef']:>8.3f}  t {f['t']:>6.2f}  p {f['p']:.3f}  n {f['n']}")

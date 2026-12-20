@@ -1,0 +1,37 @@
+table = "gold.meeting_qa_stance"
+description = "Tone of the ECB answers in each press-conference Q&A (LLM sentence stance)."
+
+[columns]
+meeting_key   = { type = "int", nullable = false }
+meeting_date  = { type = "date", nullable = false }
+n_answers     = { type = "bigint", nullable = false }
+n_hawkish     = { type = "bigint", nullable = false }
+n_dovish      = { type = "bigint", nullable = false }
+n_policy      = { type = "bigint", nullable = false }
+qa_net        = { type = "double", nullable = false }
+qa_net_prev   = { type = "double" }
+qa_net_policy = { type = "double" }
+model         = { type = "string", nullable = false }
+
+[[checks]]
+name = "one row per meeting"
+unique = ["meeting_key"]
+
+[[checks]]
+name = "qa_net within [-1, 1]"
+range = { column = "qa_net", min = -1, max = 1 }
+
+[[checks]]
+name = "counts add up"
+fail_when = "n_hawkish + n_dovish > n_answers OR n_policy > n_answers"
+
+[[checks]]
+name = "one row per labelled transcript"
+sql = """
+SELECT count(*) AS n FROM {{ this }}
+HAVING count(*) <> (SELECT count(DISTINCT meeting_date) FROM {{ ref('silver', 'qa_label') }})
+"""
+
+[[checks]]
+name = "meeting exists"
+references = { column = "meeting_key", to = "gold.dim_meeting" }

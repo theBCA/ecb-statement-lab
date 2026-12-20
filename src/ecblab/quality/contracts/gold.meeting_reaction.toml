@@ -28,6 +28,10 @@ stance_shift           = { type = "double" }
 net_hawkishness        = { type = "double" }
 net_policy             = { type = "bigint" }
 net_outlook            = { type = "bigint" }
+qa_net                 = { type = "double" }
+qa_net_prev            = { type = "double" }
+qa_net_policy          = { type = "double" }
+qa_n_answers           = { type = "bigint" }
 
 [[checks]]
 name = "one row per meeting"

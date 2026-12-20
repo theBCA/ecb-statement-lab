@@ -18,7 +18,7 @@ from ecblab.lake.bronze import build_bronze  # noqa: E402
 from ecblab.lake.core import Lake, get_spark  # noqa: E402
 from ecblab.lake.silver import build_silver  # noqa: E402
 from ecblab.landing import LandingZone  # noqa: E402
-from ecblab.llm.run import change_id  # noqa: E402
+from ecblab.llm.run import change_id, load_qa  # noqa: E402
 from ecblab.llm.run import load as load_labels  # noqa: E402
 from ecblab.quality.engine import Contract, check_schema, run_contracts  # noqa: E402
 
@@ -83,6 +83,11 @@ def built(tmp_path_factory):
                        "after_stance": "hawkish" if c.sentence else None,
                        "change_stance": stance, "topic": topic, "model": "fake", "effort": "low"})
     load_labels(lake, labels)
+    # Q&A: the fixture's one answer sentence, labelled hawkish on policy rates.
+    qa = [{"qa_sentence_id": r.qa_sentence_id, "meeting_date": str(r.meeting_date), "stance": "hawkish",
+           "topic": "policy_rates", "model": "fake", "effort": "low"}
+          for r in lake.read("silver", "qa_sentences").filter("role = 'answer'").collect()]
+    load_qa(lake, qa)
     build_gold(lake)
     return lake, first, second
 
@@ -251,3 +256,10 @@ b = { type = "string" }
     assert "b is double" in by_check["schema matches contract"].detail
     assert by_check["no undeclared columns"].severity == "warn"      # c is new: warn only
     assert not by_check["required columns are not null"].passed      # a is NULL
+
+
+def test_qa_sentences_and_stance(lake):
+    rows = lake.read("silver", "qa_sentences").orderBy("qa_seq").collect()
+    assert [(r.role, r.sentence) for r in rows] == [("question", "Why?"), ("answer", "Because inflation fell.")]
+    q = lake.read("gold", "meeting_qa_stance").collect()
+    assert len(q) == 1 and q[0].qa_net == 1.0 and q[0].qa_net_policy == 1.0 and q[0].qa_net_prev is None
