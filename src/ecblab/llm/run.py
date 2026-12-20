@@ -43,6 +43,45 @@ def export(lake, path: Path) -> int:
     return len(rows)
 
 
+def export_qa(lake, path: Path) -> int:
+    """ECB answer sentences from the press-conference Q&A, as single 'added' sentences:
+    the same input shape as the phase 6 validation set, so the same labeller applies."""
+    from pyspark.sql import functions as F
+
+    rows = (lake.read("silver", "qa_sentences").filter(F.col("role") == "answer")
+            .select("qa_sentence_id", "sentence").orderBy("qa_sentence_id").collect())
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w") as f:
+        for r in rows:
+            f.write(json.dumps({"id": r.qa_sentence_id, "op": "added", "before": None, "after": r.sentence},
+                               ensure_ascii=False) + "\n")
+    return len(rows)
+
+
+def collect_qa(items: list[Item], model: str, effort: str, cache: Cache) -> list[dict]:
+    rows = []
+    for pack in chunks(items):
+        hit = cache.get(Cache.key(params(pack, model, effort)))
+        if hit is None:
+            continue
+        for it in pack:
+            r = hit["results"][it.id]
+            rows.append({"qa_sentence_id": it.id, "meeting_date": it.id.split("#")[0],
+                         "stance": r["after_stance"], "topic": r["topic"], "model": model, "effort": effort})
+    return rows
+
+
+def load_qa(lake, rows: list[dict]) -> int:
+    from ecblab.lake.silver import QA_LABEL_FILE, build_qa_label
+
+    path = Path(lake.landing(*QA_LABEL_FILE))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w") as f:
+        for row in sorted(rows, key=lambda r: r["qa_sentence_id"]):
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    return lake.overwrite(build_qa_label(lake), "silver", "qa_label")
+
+
 def load_items(path: Path) -> list[Item]:
     return [Item(**json.loads(line)) for line in path.read_text().splitlines()]
 

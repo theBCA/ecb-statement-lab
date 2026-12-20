@@ -44,7 +44,10 @@ def main(argv: list[str] | None = None) -> int:
     llm = sub.add_parser("llm", help="LLM labelling: evaluate on human-labelled ECB sentences")
     llm.add_argument("action", choices=["eval", "export", "label", "load"])
     llm.add_argument("--path", type=Path, default=Path("data/lake"), help="local Delta root")
-    llm.add_argument("--changes", type=Path, default=Path("data/llm/changes.jsonl"))
+    llm.add_argument("--changes", type=Path, default=None,
+                     help="items file (default data/llm/changes.jsonl, or qa_items.jsonl with --source qa)")
+    llm.add_argument("--source", choices=["changes", "qa"], default="changes",
+                     help="statement changes (phase 6) or press-conference answers")
     llm.add_argument("--workers", type=int, default=3)
     llm.add_argument("--split", choices=["val", "test"], default="val")
     llm.add_argument("--model", default="claude-haiku-5-5")
@@ -203,15 +206,22 @@ def _llm_run(args: argparse.Namespace, client) -> int:
 
         return Lake(get_spark(), landing_root=str(args.landing.resolve()), base_path=str(args.path.resolve()))
 
-    cache = Cache(args.cache)
+    qa = args.source == "qa"
+    items_path = args.changes or Path("data/llm/qa_items.jsonl" if qa else "data/llm/changes.jsonl")
+    cache_path = Path("data/llm/cache_qa.jsonl") if qa and args.cache == Path("data/llm/cache.jsonl") else args.cache
+    cache = Cache(cache_path)
     if args.action == "export":
-        print(f"{run.export(lake(), args.changes)} changes -> {args.changes}")
+        n = (run.export_qa if qa else run.export)(lake(), items_path)
+        print(f"{n} items -> {items_path}")
     elif args.action == "label":
         logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
-        report = run.label_all(client, run.load_items(args.changes), args.model, args.effort, cache, args.workers)
+        report = run.label_all(client, run.load_items(items_path), args.model, args.effort, cache, args.workers)
         print(_json.dumps(report, indent=2))
+    elif qa:
+        rows = run.collect_qa(run.load_items(items_path), args.model, args.effort, cache)
+        print(f"{run.load_qa(lake(), rows)} rows -> silver.qa_label")
     else:
-        rows = run.collect(run.load_items(args.changes), args.model, args.effort, cache)
+        rows = run.collect(run.load_items(items_path), args.model, args.effort, cache)
         print(f"{run.load(lake(), rows)} rows -> silver.change_label")
     return 0
 

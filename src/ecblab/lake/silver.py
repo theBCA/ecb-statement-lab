@@ -292,6 +292,15 @@ CHANGE_LABEL_SCHEMA = (
 )
 
 
+QA_LABEL_FILE = ("ecb_llm", "qa_label.jsonl")
+QA_LABEL_SCHEMA = ("qa_sentence_id STRING, meeting_date DATE, stance STRING, topic STRING, "
+                   "model STRING, effort STRING")
+
+
+def build_qa_label(lake: Lake) -> DataFrame:
+    return lake.spark.read.schema(QA_LABEL_SCHEMA).json(lake.landing(*QA_LABEL_FILE))
+
+
 def build_change_label(lake: Lake) -> DataFrame:
     return lake.spark.read.schema(CHANGE_LABEL_SCHEMA).json(lake.landing(*CHANGE_LABEL_FILE))
 
@@ -315,4 +324,6 @@ def build_silver(lake: Lake) -> dict[str, int]:
     # /Volumes paths are mounted on Databricks compute, so a plain exists() works there too.
     if os.path.exists(lake.landing(*CHANGE_LABEL_FILE)):
         counts["change_label"] = lake.overwrite(build_change_label(lake), "silver", "change_label")
+    if os.path.exists(lake.landing(*QA_LABEL_FILE)):
+        counts["qa_label"] = lake.overwrite(build_qa_label(lake), "silver", "qa_label")
     return counts

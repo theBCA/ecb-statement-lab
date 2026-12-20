@@ -1,0 +1,39 @@
+table = "silver.qa_label"
+description = "LLM stance of each ECB answer sentence in the press-conference Q&A (phase 6 labeller, unchanged)."
+
+[columns]
+qa_sentence_id = { type = "string", nullable = false }
+meeting_date   = { type = "date", nullable = false }
+stance         = { type = "string", nullable = false }
+topic          = { type = "string", nullable = false }
+model          = { type = "string", nullable = false }
+effort         = { type = "string", nullable = false }
+
+[[checks]]
+name = "one label per sentence"
+unique = ["qa_sentence_id"]
+
+[[checks]]
+name = "stance values"
+accepted_values = { column = "stance", values = ["hawkish", "dovish", "neutral", "irrelevant"] }
+
+[[checks]]
+name = "topic values"
+accepted_values = { column = "topic", values = ["policy_rates", "forward_guidance", "inflation", "growth", "risks", "balance_sheet", "financial_conditions", "other"] }
+
+[[checks]]
+name = "every label points at a Q&A sentence"
+references = { column = "qa_sentence_id", to = "silver.qa_sentences" }
+
+[[checks]]
+name = "only answers are labelled, and every answer is"
+sql = """
+SELECT s.qa_sentence_id, s.role, l.qa_sentence_id AS labelled
+FROM {{ ref('silver', 'qa_sentences') }} s
+FULL OUTER JOIN {{ this }} l USING (qa_sentence_id)
+WHERE (s.role = 'answer') <> (l.qa_sentence_id IS NOT NULL) OR s.qa_sentence_id IS NULL
+"""
+
+[volume]
+max_drop_pct = 5
+severity = "error"
