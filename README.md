@@ -18,7 +18,7 @@ every claim is checked against market data.
 | 6 | LLM labelling of 23k changes, measured on human-labelled ECB sentences (κ 0.52), zero API cost | done |
 | 7 | Event study: wording direction explains the 2y OIS move beyond the decision (p 0.017, pre-2011 driven); amount of change does not | done |
 | 8 | Serving: DuckDB snapshot, FastAPI, MCP server; Claude assistant over the tools (14/14 on a computed question set) | done |
-| 9 | CI/CD, Asset Bundles, Terraform | next |
+| 9 | CI (lint, tests, Terraform checks), Databricks Asset Bundle job, Terraform-managed Unity Catalog | done |
 
 Design notes per phase: [`docs/notes/`](docs/notes/).
 

@@ -15,11 +15,8 @@ import re
 
 # Tokens that end with "." but do not end a sentence (compared lower-case, without the dot).
 ABBREVIATIONS = frozenset(
-    """
-    mr mrs ms dr prof st no nos art arts para paras fig figs vol vols
-    e.g i.e etc vs cf approx ca incl excl esp viz al
-    jan feb mar apr jun jul aug sep sept oct nov dec
-    """.split()
+    "mr mrs ms dr prof st no nos art arts para paras fig figs vol vols e.g i.e etc vs cf approx ca incl excl esp viz al "
+    "jan feb mar apr jun jul aug sep sept oct nov dec".split()
 )
 DOTTED_ABBREV_RE = re.compile(r"(?:[a-z]\.)+[a-z]")  # u.s, e.u, b.o.p
 BOILERPLATE_RE = re.compile(r"^(?:[^A-Za-z]*|ladies and gentlemen\W*|good afternoon\W*)$", re.I)
@@ -57,9 +54,8 @@ def _is_false_boundary(chunk: str) -> bool:
         return True
     if len(token) == 1 and token.isalpha():  # initials: "Willem F. Duisenberg"
         return True
-    if re.fullmatch(r"\(?[ivx]+\)?|\(?\d+\)?", token) and len(chunk.split()) <= 2:
-        return True  # list markers at the start: "1. ", "(ii). "
-    return False
+    # list markers at the start: "1. ", "(ii). "
+    return bool(re.fullmatch(r"\(?[ivx]+\)?|\(?\d+\)?", token)) and len(chunk.split()) <= 2
 
 
 def is_boilerplate(sentence: str) -> bool:

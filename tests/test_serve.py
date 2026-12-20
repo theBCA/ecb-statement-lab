@@ -1,6 +1,6 @@
 """Serving layer on a tiny DuckDB snapshot: store queries, SQL guard, API routes, eval checker."""
 import json
-from datetime import date, datetime
+from datetime import datetime
 
 import duckdb
 import pytest

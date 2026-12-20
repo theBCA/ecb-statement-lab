@@ -20,7 +20,7 @@ import re
 import tomllib
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from importlib import resources
 from typing import Any
 
@@ -220,7 +220,7 @@ def _previous_counts(lake: Lake) -> dict[str, int]:
 def run_contracts(lake: Lake, layers: list[str], contracts: dict[str, Contract] | None = None,
                   store: bool = True, today: datetime | None = None) -> list[Result]:
     contracts = contracts or load_contracts()
-    today = today or datetime.now(timezone.utc)
+    today = today or datetime.now(UTC)
     previous = _previous_counts(lake)
     results: list[Result] = []
     counts: dict[str, int] = {}

@@ -1,0 +1,39 @@
+# Manual deploy of the Databricks bundle. Authenticates as a service principal
+# with OAuth machine-to-machine credentials stored as repository secrets; no
+# personal token. Runs only after the ci workflow's checks pass on the same commit.
+name: deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: bundle target
+        type: choice
+        options: [dev, prod]
+        default: dev
+      run_pipeline:
+        description: run the pipeline job after deploying
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.target }}   # prod can require a reviewer in repo settings
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: databricks/setup-cli@main
+      - run: databricks bundle validate -t ${{ inputs.target }}
+      - run: databricks bundle deploy -t ${{ inputs.target }}
+      - if: ${{ inputs.run_pipeline }}
+        run: databricks bundle run -t ${{ inputs.target }} ecblab_pipeline

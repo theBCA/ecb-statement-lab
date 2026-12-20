@@ -51,7 +51,7 @@ class Store:
         cur = self.con.cursor()  # one cursor per call: safe across the API's worker threads
         res = cur.execute(sql, params or [])
         cols = [d[0] for d in res.description]
-        return [{c: _clean(v) for c, v in zip(cols, row)} for row in res.fetchmany(limit)]
+        return [{c: _clean(v) for c, v in zip(cols, row, strict=False)} for row in res.fetchmany(limit)]
 
     # --- metadata -------------------------------------------------------------
     def meta(self) -> dict:

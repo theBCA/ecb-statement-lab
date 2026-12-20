@@ -1,0 +1,40 @@
+# Databricks Asset Bundle: the pipeline job as code.
+#   databricks bundle validate -t dev
+#   databricks bundle deploy   -t dev      # builds the wheel, uploads it, creates/updates the job
+#   databricks bundle run      -t dev ecblab_pipeline
+#
+# The Unity Catalog objects themselves (catalog, schemas, landing volume) are owned
+# by Terraform in infra/terraform; the bundle only deploys code and jobs into them.
+bundle:
+  name: ecblab
+
+variables:
+  catalog:
+    description: Unity Catalog that holds the bronze/silver/gold schemas
+    default: ecblab
+
+artifacts:
+  ecblab_wheel:
+    type: whl
+    path: .
+    build: python -m pip wheel --no-deps -q -w dist .
+
+include:
+  - resources/*.yml
+
+targets:
+  # Personal sandbox: resources get a "[dev <user>]" prefix and schedules are paused.
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://dbc-4bbe6090-2c4a.cloud.databricks.com
+
+  prod:
+    mode: production
+    workspace:
+      host: https://dbc-4bbe6090-2c4a.cloud.databricks.com
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+    permissions:
+      - level: CAN_MANAGE
+        user_name: ${workspace.current_user.userName}

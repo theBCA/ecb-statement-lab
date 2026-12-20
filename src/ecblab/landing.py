@@ -22,7 +22,7 @@ import json
 import os
 import tempfile
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 # No leading "_" or ".": Hadoop and Spark treat such files as hidden and skip them.
@@ -67,7 +67,7 @@ class LandingZone:
             path=rel.as_posix(),
             sha256=hashlib.sha256(content).hexdigest(),
             size=len(content),
-            fetched_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            fetched_at=datetime.now(UTC).isoformat(timespec="seconds"),
         )
         with (self.root / source / MANIFEST).open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(asdict(record)) + "\n")

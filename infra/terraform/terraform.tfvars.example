@@ -1,0 +1,2 @@
+host    = "https://<your-workspace>.cloud.databricks.com"
+profile = "ecblab"

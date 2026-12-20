@@ -10,8 +10,8 @@ Rules for this layer:
 from __future__ import annotations
 
 import io
-from functools import reduce
 from datetime import datetime
+from functools import reduce
 from pathlib import Path
 
 import openpyxl
@@ -21,7 +21,6 @@ from pyspark.sql import types as T
 
 from ecblab.ingest.eampd import WINDOW_SHEETS
 from ecblab.lake.core import Lake
-
 
 MANIFEST_SCHEMA = T.StructType(
     [T.StructField(n, T.LongType() if n == "size" else T.StringType())
@@ -137,7 +136,7 @@ def read_eampd_rows(path: Path, landing_path: str) -> list[tuple]:
                 continue
             d = row[0]
             date_raw = d.date().isoformat() if isinstance(d, datetime) else str(d).strip()
-            for instrument, value in zip(header[1:], row[1 : len(header)]):
+            for instrument, value in zip(header[1:], row[1 : len(header)], strict=False):
                 rows.append((landing_path, sheet, row_num, date_raw, instrument, None if value is None else str(value)))
     return rows
 

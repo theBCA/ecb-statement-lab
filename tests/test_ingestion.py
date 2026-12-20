@@ -36,7 +36,7 @@ def test_parse_index_handles_both_url_formats_and_filters_languages():
       <a href="{MPS}/2024/html/ecb.is240125~db0f145c32.en.html">duplicate</a>
     """
     links = statements.parse_index(html)
-    assert [l.meeting_date for l in links] == [date(1999, 1, 7), date(2024, 1, 25)]
+    assert [link.meeting_date for link in links] == [date(1999, 1, 7), date(2024, 1, 25)]
     assert links[1].url.endswith("ecb.is240125~db0f145c32.en.html")
 
 

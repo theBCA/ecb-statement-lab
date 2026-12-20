@@ -8,7 +8,7 @@ it, never edited, and carries the build time and row counts so a stale file is v
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import duckdb
@@ -57,7 +57,7 @@ def build(lake, path: Path, study: Path | None = None) -> dict[str, int]:
     study_json = study.read_text() if study and study.exists() else None
     con.execute("CREATE TABLE meta (built_at TIMESTAMP, row_counts VARCHAR, event_study VARCHAR)")
     con.execute("INSERT INTO meta VALUES (?, ?, ?)",
-                [datetime.now(timezone.utc).replace(tzinfo=None), json.dumps(counts), study_json])
+                [datetime.now(UTC).replace(tzinfo=None), json.dumps(counts), study_json])
     con.close()
     tmp.replace(path)  # atomic swap: a running API never sees a half-built file
     return counts

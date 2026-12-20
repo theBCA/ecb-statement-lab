@@ -68,6 +68,7 @@ def main(argv: list[str] | None = None) -> int:
 
     study = sub.add_parser("study", help="phase 7 event study on gold.meeting_reaction")
     study.add_argument("--path", type=Path, default=Path("data/lake"), help="local Delta root")
+    study.add_argument("--catalog", help="Unity Catalog name (Databricks); replaces --path")
     study.add_argument("--out", type=Path, default=Path("docs/results/event_study.json"))
 
     dbx = sub.add_parser("dbx", help="Databricks: login check, setup, upload, run")
@@ -110,19 +111,24 @@ def main(argv: list[str] | None = None) -> int:
     return 1 if any(r.failed for r in reports.values()) else 0
 
 
+def _make_lake(args: argparse.Namespace):
+    """Local Delta (--path) or Unity Catalog (--catalog); the landing root may be a UC volume."""
+    from ecblab.lake.core import Lake, get_spark
+
+    landing = str(args.landing) if str(args.landing).startswith("/Volumes/") else str(args.landing.resolve())
+    if getattr(args, "catalog", None):
+        return Lake(get_spark(), landing_root=landing, catalog=args.catalog)
+    return Lake(get_spark(), landing_root=landing, base_path=str(args.path.resolve()))
+
+
 def _lake(args: argparse.Namespace) -> int:
     # Imported here: ingestion must not need Spark installed.
     from ecblab.gold.runner import build_gold
     from ecblab.lake.bronze import build_bronze
-    from ecblab.lake.core import Lake, get_spark
     from ecblab.lake.silver import build_silver
     from ecblab.quality.engine import run_contracts
 
-    landing = str(args.landing) if str(args.landing).startswith("/Volumes/") else str(args.landing.resolve())
-    if args.catalog:
-        lake = Lake(get_spark(), landing_root=landing, catalog=args.catalog)
-    else:
-        lake = Lake(get_spark(), landing_root=landing, base_path=str(args.path.resolve()))
+    lake = _make_lake(args)
     layers = ["bronze", "silver", "gold"] if args.layer == "all" else [args.layer]
 
     if args.action == "build":
@@ -273,10 +279,8 @@ def _study(args: argparse.Namespace) -> int:
     import json as _json
 
     from ecblab.analysis.event_study import run
-    from ecblab.lake.core import Lake, get_spark
 
-    lake = Lake(get_spark(), landing_root=str(args.landing.resolve()), base_path=str(args.path.resolve()))
-    res = run(lake.read("gold", "meeting_reaction").toPandas())
+    res = run(_make_lake(args).read("gold", "meeting_reaction").toPandas())
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(_json.dumps(res, indent=2) + "\n")
     for key in ("h1", "h2", "robustness", "exploratory"):

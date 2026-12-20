@@ -6,3 +6,9 @@ data/
 dist/
 build/
 private/
+# Terraform: state holds resource ids, provider cache is large
+infra/terraform/.terraform/
+infra/terraform/*.tfstate*
+infra/terraform/terraform.tfvars
+# Databricks bundle working dir
+.databricks/

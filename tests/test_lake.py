@@ -13,13 +13,14 @@ pyspark = pytest.importorskip("pyspark")
 if not os.environ.get("JAVA_HOME"):
     pytest.skip("JAVA_HOME not set (Spark 4 needs Java 17 or 21)", allow_module_level=True)
 
-from ecblab.lake.bronze import build_bronze  # noqa: E402
 from ecblab.gold.runner import build_gold  # noqa: E402
-from ecblab.llm.run import change_id, load as load_labels  # noqa: E402
+from ecblab.lake.bronze import build_bronze  # noqa: E402
 from ecblab.lake.core import Lake, get_spark  # noqa: E402
 from ecblab.lake.silver import build_silver  # noqa: E402
-from ecblab.quality.engine import Contract, check_schema, run_contracts  # noqa: E402
 from ecblab.landing import LandingZone  # noqa: E402
+from ecblab.llm.run import change_id  # noqa: E402
+from ecblab.llm.run import load as load_labels  # noqa: E402
+from ecblab.quality.engine import Contract, check_schema, run_contracts  # noqa: E402
 
 
 def statement_page(body: str) -> bytes:
@@ -59,7 +60,8 @@ def built(tmp_path_factory):
     zone.write("ecb_market", "ea_aaa_2y/2024", "m1",
                b"KEY,FREQ,TIME_PERIOD,OBS_VALUE,OBS_STATUS\nYC,B,2024-01-24,2.663,A\nYC,B,2024-01-25,2.595,A\n", ".csv")
     zone.write("ecb_market", "eurusd/2024", "m2",
-               b"KEY,TIME_PERIOD,OBS_VALUE,OBS_STATUS,TITLE\nFX,2024-01-01,,H,\"rate, USD\"\nFX,2024-01-25,1.0893,A,\"rate, USD\"\n", ".csv")
+               b"KEY,TIME_PERIOD,OBS_VALUE,OBS_STATUS,TITLE\nFX,2024-01-01,,H,\"rate, USD\"\n"
+               b"FX,2024-01-25,1.0893,A,\"rate, USD\"\n", ".csv")
     # Open-year refresh: same file re-landed later with a revised value.
     zone.write("ecb_market", "ea_aaa_2y/2024", "m1",
                b"KEY,FREQ,TIME_PERIOD,OBS_VALUE,OBS_STATUS\nYC,B,2024-01-24,2.663,A\nYC,B,2024-01-25,2.600,A\n", ".csv")

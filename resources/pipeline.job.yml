@@ -1,0 +1,60 @@
+# One job, three tasks, each the same `ecblab` CLI that runs locally:
+#   lake_build  bronze -> silver -> gold, then all data contracts (fails the run on an error-level check)
+#   study       phase 7 event study on gold.meeting_reaction, results written to the landing volume
+# Ingestion and LLM labelling stay outside: ingestion runs where the landing zone is
+# filled (`ecblab ingest` + `ecblab dbx upload`), labelling runs on a subscription CLI.
+resources:
+  jobs:
+    ecblab_pipeline:
+      name: ecblab-pipeline
+      description: ECB statements -> Delta bronze/silver/gold -> contracts -> event study
+      tags:
+        project: ecblab
+
+      # ECB monetary-policy statements are released at 14:15 CET on meeting Thursdays;
+      # a weekly Friday-morning run picks up the latest one. Paused in dev mode.
+      schedule:
+        quartz_cron_expression: "0 0 7 ? * FRI"
+        timezone_id: Europe/Berlin
+        pause_status: UNPAUSED
+
+      max_concurrent_runs: 1
+      timeout_seconds: 3600
+
+      environments:
+        - environment_key: ecblab
+          spec:
+            environment_version: "3"
+            dependencies:
+              - ../dist/*.whl
+              - statsmodels>=0.14
+
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+
+      tasks:
+        - task_key: lake_build
+          environment_key: ecblab
+          python_wheel_task:
+            package_name: ecblab
+            entry_point: ecblab
+            parameters: ["--landing", "/Volumes/{{job.parameters.catalog}}/raw/landing",
+                         "lake", "build", "--catalog", "{{job.parameters.catalog}}"]
+          max_retries: 1
+          min_retry_interval_millis: 60000
+
+        - task_key: study
+          depends_on:
+            - task_key: lake_build
+          environment_key: ecblab
+          python_wheel_task:
+            package_name: ecblab
+            entry_point: ecblab
+            parameters: ["study", "--catalog", "{{job.parameters.catalog}}",
+                         "--out", "/Volumes/{{job.parameters.catalog}}/raw/landing/_results/event_study.json"]
+
+      # Failure e-mails go to whoever deployed the bundle.
+      email_notifications:
+        on_failure:
+          - ${workspace.current_user.userName}

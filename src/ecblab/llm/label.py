@@ -20,9 +20,10 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 log = logging.getLogger(__name__)
 
@@ -247,7 +248,7 @@ class SubscriptionClient:
         try:
             d = json.loads(proc.stdout)
         except json.JSONDecodeError:
-            raise RuntimeError(f"claude CLI failed ({proc.returncode}): {(proc.stderr or proc.stdout)[:300]}")
+            raise RuntimeError(f"claude CLI failed ({proc.returncode}): {(proc.stderr or proc.stdout)[:300]}") from None
         if d.get("is_error") or d.get("structured_output") is None:
             raise RuntimeError(f"claude CLI error: {str(d.get('result'))[:300]}")
         u = d.get("usage", {})

@@ -91,7 +91,7 @@ def oos(d: pd.DataFrame, y: str, term: str, controls: list[str], first: int = FI
             Xtr, Xte = design(train, cols), design(test, cols)
             Xte = Xte.reindex(columns=Xtr.columns, fill_value=0.0)
             pred = sm.OLS(train[y], Xtr).fit().predict(Xte)
-            rows += [{"model": label, "y": yt, "pred": p} for yt, p in zip(test[y], pred)]
+            rows += [{"model": label, "y": yt, "pred": p} for yt, p in zip(test[y], pred, strict=False)]
     r = pd.DataFrame(rows)
     base, text = r[r.model == "base"], r[r.model == "text"]
     sse_b, sse_t = ((base.y - base.pred) ** 2).sum(), ((text.y - text.pred) ** 2).sum()
