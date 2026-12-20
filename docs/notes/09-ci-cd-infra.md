@@ -68,3 +68,19 @@ On this Mac, Homebrew could not install the Databricks CLI or Terraform: the
 Command Line Tools did not support macOS 27 yet. Both were downloaded from the
 vendors' release pages, and their SHA-256 sums were checked against the published
 checksum files before installing to `~/.local/bin`.
+
+## First deployment (2026-12-20)
+- **Terraform apply:** 7 imported, 0 added, 7 changed (comments), 0 destroyed. A fresh
+  `plan -detailed-exitcode` then exits 0: config and workspace agree.
+- **Bundle deploy (dev):** wheel built and uploaded, job `[dev] ecblab-pipeline` created,
+  schedule paused by development mode.
+- **Bundle run:** SUCCESS in 4.0 min on serverless (`lake_build` 3.6 min, `study` 0.4 min).
+  - silver.change_label: 23,204 rows; gold.meeting_stance: 281 rows, the same as local.
+  - Contracts: 122 checks, 121 passed, 1 known warning, 0 failures. Local runs have 123:
+    the volume check compares a row count with the previous run, and change_label had
+    no previous run on Databricks. It appears from the second run on.
+  - The event study on Databricks reproduces the local numbers exactly (H1 coef 5.622,
+    p 0.017; OOS R² +0.011).
+- Before the run, the phase 6 label file was copied into the landing volume
+  (`databricks fs cp`). Without it, silver.change_label would not exist and gold
+  would fail its contracts.
