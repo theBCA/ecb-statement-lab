@@ -37,7 +37,13 @@ def main(argv: list[str] | None = None) -> int:
     lake = sub.add_parser("lake", help="build Delta tables from the landing zone")
     lake.add_argument("action", choices=["build"])
     lake.add_argument("--layer", choices=["bronze", "silver", "all"], default="all")
-    lake.add_argument("--path", type=Path, default=Path("data/lake"))
+    lake.add_argument("--path", type=Path, default=Path("data/lake"), help="local Delta root")
+    lake.add_argument("--catalog", help="Unity Catalog name (Databricks); replaces --path")
+
+    dbx = sub.add_parser("dbx", help="Databricks: login check, setup, upload, run")
+    dbx.add_argument("action", choices=["whoami", "setup", "upload", "run"])
+    dbx.add_argument("--host", help="workspace URL (default: $DATABRICKS_HOST)")
+    dbx.add_argument("--catalog", default="ecblab")
 
     args = parser.parse_args(argv)
     logging.basicConfig(
@@ -47,6 +53,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "lake":
         return _lake(args)
+    if args.command == "dbx":
+        return _dbx(args)
 
     zone = LandingZone(args.landing)
     years = range(args.start, args.end + 1)
@@ -73,7 +81,11 @@ def _lake(args: argparse.Namespace) -> int:
     from ecblab.lake.core import Lake, get_spark
     from ecblab.lake.silver import build_silver
 
-    lake = Lake(get_spark(), landing_root=str(args.landing.resolve()), base_path=str(args.path.resolve()))
+    landing = str(args.landing) if str(args.landing).startswith("/Volumes/") else str(args.landing.resolve())
+    if args.catalog:
+        lake = Lake(get_spark(), landing_root=landing, catalog=args.catalog)
+    else:
+        lake = Lake(get_spark(), landing_root=landing, base_path=str(args.path.resolve()))
     if args.layer in ("bronze", "all"):
         print("bronze:", build_bronze(lake))
     if args.layer in ("silver", "all"):
@@ -86,5 +98,34 @@ def _lake(args: argparse.Namespace) -> int:
     return 0
 
 
+def _dbx(args: argparse.Namespace) -> int:
+    from ecblab.platform import dbx
+
+    w = dbx.client(args.host)
+    if args.action == "whoami":
+        print(w.current_user.me().user_name)
+    elif args.action == "setup":
+        print("created:", dbx.setup(w, args.catalog) or "nothing (all present)")
+    elif args.action == "upload":
+        print(dbx.upload(w, args.catalog, args.landing.resolve()))
+    elif args.action == "run":
+        run = dbx.run_build(w, args.catalog, Path(__file__).resolve().parents[2])
+        print(dbx.describe(run))
+        print(dbx.run_output(w, run)[-4000:])
+        return 0 if run.state and run.state.result_state and run.state.result_state.value == "SUCCESS" else 1
+    return 0
+
+
+def run() -> None:
+    """Console-script / Databricks wheel entry point.
+
+    Databricks calls the entry point and ignores its return value, so a failed
+    check would show as a green run. Exit non-zero explicitly instead.
+    """
+    code = main()
+    if code:
+        sys.exit(code)
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    run()

@@ -11,7 +11,7 @@ every claim is checked against market data.
 | Phase | What | State |
 |---|---|---|
 | 1 | Ingestion: statements, market series, EA-MPD into a raw landing zone | done |
-| 2 | Lakehouse: Delta Bronze + Silver, local Spark (Databricks-ready) | done |
+| 2 | Lakehouse: Delta Bronze + Silver, local Spark and Databricks serverless | done |
 | 3 | SQL model: star schema for meetings, instruments, moves | next |
 | 4 | Data quality: expectations, contracts | |
 | 5 | Statement diff: sentence alignment | |
@@ -31,6 +31,10 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 # Lakehouse (needs Java 17/21, see .envrc.example)
 .venv/bin/pip install -e ".[dev,spark]"
 .venv/bin/ecblab lake build                 # Bronze + Silver + checks, ~12 s
+
+# Databricks (OAuth in the browser; host in .envrc.example)
+.venv/bin/pip install -e ".[databricks]"
+.venv/bin/ecblab dbx setup && .venv/bin/ecblab dbx upload && .venv/bin/ecblab dbx run
 ```
 
 ## Data sources

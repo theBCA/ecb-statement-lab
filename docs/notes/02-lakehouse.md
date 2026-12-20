@@ -65,9 +65,28 @@ export JAVA_HOME="$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home"
 .venv/bin/pytest                        # 40 tests incl. Spark end-to-end
 ```
 
-## Next on Databricks
-Upload `data/landing` to a Unity Catalog volume and run the same build with
-`Lake(catalog=...)`. Deployment with Asset Bundles is phase 9.
+## On Databricks (Free Edition, serverless)
+Done 2026-12-20 with the Databricks Python SDK (`ecblab dbx ...`):
+1. `dbx whoami`: OAuth in the browser, no token stored.
+2. `dbx setup`: schemas `raw/bronze/silver/gold` and volume `/Volumes/ecblab/raw/landing`.
+   The catalog itself had to be created in the UI: on Default Storage the API
+   refuses ("Metastore storage root URL does not exist").
+3. `dbx upload`: 367 files the first time (76 s); a rerun sends only the 3 changed manifests.
+4. `dbx run`: builds a wheel, uploads it under a content-hash path, submits a
+   serverless `python_wheel_task` that runs `ecblab lake build --catalog ecblab`.
+
+**Result: the same row counts as local** (289 / 17,491 / 18,619 / 42,525), and all
+9 checks passed. The first run succeeded. One code path, two platforms.
+
+Gotchas:
+- Homebrew refuses third-party taps while the Command Line Tools do not support
+  the macOS version, which is why we used the SDK instead of the CLI.
+- "Already exists" comes back as `BadRequest` for schemas. List first, then create.
+- Databricks ignores a wheel entry point's return value, so a failed check
+  would show green. The `run()` entry point calls `sys.exit(code)` on failure.
+- No `sparkContext` on serverless (Spark Connect); `get_spark()` never touches it there.
+
+Deployment with Asset Bundles and a scheduled job is phase 9.
 
 ## Interview talking points
 - "Why Bronze *and* a landing zone?" The CSV column-shift bug: Bronze was
