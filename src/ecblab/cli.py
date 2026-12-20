@@ -66,6 +66,12 @@ def main(argv: list[str] | None = None) -> int:
     serve.add_argument("--config-dir", default="~/.claude-acct2", help="CLAUDE_CONFIG_DIR of the subscription")
     serve.add_argument("--out", type=Path, default=Path("docs/results/ask_eval.jsonl"))
 
+    hold = sub.add_parser("holdout", help="pre-registered 2026 holdout: freeze predictions, evaluate later")
+    hold.add_argument("action", choices=["freeze", "eval"])
+    hold.add_argument("--outcome", choices=["intraday", "daily"], default="intraday", help="for eval")
+    hold.add_argument("--db", type=Path, default=Path("data/serve/ecblab.duckdb"))
+    hold.add_argument("--frozen", type=Path, default=Path("docs/results/holdout_2026.json"))
+
     study = sub.add_parser("study", help="phase 7 event study on gold.meeting_reaction")
     study.add_argument("--path", type=Path, default=Path("data/lake"), help="local Delta root")
     study.add_argument("--catalog", help="Unity Catalog name (Databricks); replaces --path")
@@ -92,6 +98,8 @@ def main(argv: list[str] | None = None) -> int:
         return _study(args)
     if args.command == "serve":
         return _serve(args)
+    if args.command == "holdout":
+        return _holdout(args)
 
     zone = LandingZone(args.landing)
     years = range(args.start, args.end + 1)
@@ -272,6 +280,29 @@ def _serve(args: argparse.Namespace) -> int:
     with args.out.open("a") as f:
         f.write(_json.dumps(summary) + "\n")
     print(f"{passed}/{len(rows)} passed, API-equivalent cost ${summary['cost_usd']}")
+    return 0
+
+
+def _holdout(args: argparse.Namespace) -> int:
+    import json as _json
+
+    from ecblab.analysis import holdout
+    from ecblab.serve.store import Store
+
+    st = Store(args.db)
+    q = lambda sql: st.con.cursor().execute(sql).df()  # noqa: E731
+    reaction, stance, changes = q("SELECT * FROM reaction"), q("SELECT * FROM stance"), q("SELECT * FROM changes")
+    if args.action == "freeze":
+        if args.frozen.exists():
+            raise SystemExit(f"{args.frozen} exists: a holdout is frozen once. Delete it only to discard the test.")
+        res = holdout.freeze(reaction, stance, changes, st.meta()["built_at"])
+        args.frozen.write_text(_json.dumps(res, indent=2) + "\n")
+        print(f"froze {len(res['meetings'])} meetings -> {args.frozen}; commit and push it before evaluating")
+        return 0
+    res = holdout.evaluate(_json.loads(args.frozen.read_text()), reaction, stance, changes, args.outcome)
+    out = args.frozen.with_name(f"holdout_2026_eval_{args.outcome}.json")
+    out.write_text(_json.dumps(res, indent=2) + "\n")
+    print(_json.dumps({k: v for k, v in res.items() if k != "rows"}, indent=2))
     return 0
 
 
