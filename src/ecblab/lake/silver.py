@@ -10,8 +10,11 @@ Tables
     market_daily          one row per (series, business day)
     eampd_windows         one row per (event, window, instrument), latest dataset release
     sentence_alignment    one row per alignment op between a statement and the previous one
+    change_label          one LLM label per changed sentence (only once `ecblab llm load` has landed them)
 """
 from __future__ import annotations
+
+import os
 
 from pyspark.sql import DataFrame, Window
 from pyspark.sql import functions as F
@@ -246,6 +249,17 @@ def build_market_daily(lake: Lake) -> DataFrame:
     return _latest(typed, "series", "obs_date").withColumn("is_missing", F.col("value").isNull())
 
 
+CHANGE_LABEL_FILE = ("ecb_llm", "change_label.jsonl")
+CHANGE_LABEL_SCHEMA = (
+    "change_id STRING, meeting_date DATE, align_seq BIGINT, op STRING, before_stance STRING, "
+    "after_stance STRING, change_stance STRING, topic STRING, model STRING, effort STRING"
+)
+
+
+def build_change_label(lake: Lake) -> DataFrame:
+    return lake.spark.read.schema(CHANGE_LABEL_SCHEMA).json(lake.landing(*CHANGE_LABEL_FILE))
+
+
 def build_silver(lake: Lake) -> dict[str, int]:
     eampd = build_eampd_windows(lake)
     counts = {"eampd_windows": lake.overwrite(eampd, "silver", "eampd_windows")}
@@ -261,4 +275,7 @@ def build_silver(lake: Lake) -> dict[str, int]:
         build_sentence_alignment(statements, sentences), "silver", "sentence_alignment"
     )
     counts["market_daily"] = lake.overwrite(build_market_daily(lake), "silver", "market_daily")
+    # /Volumes paths are mounted on Databricks compute, so a plain exists() works there too.
+    if os.path.exists(lake.landing(*CHANGE_LABEL_FILE)):
+        counts["change_label"] = lake.overwrite(build_change_label(lake), "silver", "change_label")
     return counts

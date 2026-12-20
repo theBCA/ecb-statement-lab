@@ -41,6 +41,20 @@ def main(argv: list[str] | None = None) -> int:
     lake.add_argument("--path", type=Path, default=Path("data/lake"), help="local Delta root")
     lake.add_argument("--catalog", help="Unity Catalog name (Databricks); replaces --path")
 
+    llm = sub.add_parser("llm", help="LLM labelling: evaluate on human-labelled ECB sentences")
+    llm.add_argument("action", choices=["eval", "export", "label", "load"])
+    llm.add_argument("--path", type=Path, default=Path("data/lake"), help="local Delta root")
+    llm.add_argument("--changes", type=Path, default=Path("data/llm/changes.jsonl"))
+    llm.add_argument("--workers", type=int, default=3)
+    llm.add_argument("--split", choices=["val", "test"], default="val")
+    llm.add_argument("--model", default="claude-haiku-5-5")
+    llm.add_argument("--effort", choices=["low", "medium", "high"], default="low")
+    llm.add_argument("--ref", type=Path, default=Path("data/external/gtfintechlab_ecb"))
+    llm.add_argument("--cache", type=Path, default=Path("data/llm/cache.jsonl"))
+    llm.add_argument("--backend", choices=["subscription", "api"], default="subscription",
+                     help="subscription: Claude Code CLI on a Claude plan (no key, no credits); api: Console credits")
+    llm.add_argument("--config-dir", default="~/.claude-acct2", help="CLAUDE_CONFIG_DIR of the subscription account")
+
     dbx = sub.add_parser("dbx", help="Databricks: login check, setup, upload, run")
     dbx.add_argument("action", choices=["whoami", "setup", "upload", "run"])
     dbx.add_argument("--host", help="workspace URL (default: $DATABRICKS_HOST)")
@@ -56,6 +70,8 @@ def main(argv: list[str] | None = None) -> int:
         return _lake(args)
     if args.command == "dbx":
         return _dbx(args)
+    if args.command == "llm":
+        return _llm(args)
 
     zone = LandingZone(args.landing)
     years = range(args.start, args.end + 1)
@@ -103,6 +119,68 @@ def _lake(args: argparse.Namespace) -> int:
     n_warn = sum(not r.passed and not r.blocking for r in results)
     print(f"quality: {len(results)} checks, {len(results) - n_fail - n_warn} passed, {n_warn} warnings, {n_fail} failures")
     return 1 if n_fail else 0
+
+
+def _llm(args: argparse.Namespace) -> int:
+    import json as _json
+
+    from ecblab.llm import evaluate as ev
+    from ecblab.llm.label import Cache, SubscriptionClient, Usage, label_sync
+
+    if args.backend == "api":
+        import anthropic
+
+        client = anthropic.Anthropic()
+    else:
+        client = SubscriptionClient(args.config_dir)
+
+    if args.action != "eval":
+        return _llm_run(args, client)
+
+    ev.download(args.ref)
+    rows = ev.load(args.ref, args.split)
+    usage = Usage()
+    out = label_sync(client, [it for it, _ in rows], args.model, args.effort, Cache(args.cache), usage)
+    gold = [g for _, g in rows]
+    pred = [out[it.id]["after_stance"] for it, _ in rows]
+    m4, m3 = ev.metrics(gold, pred), ev.metrics(ev.three_class(gold), ev.three_class(pred), ("hawkish", "dovish", "neutral"))
+    report = {"split": args.split, "model": args.model, "effort": args.effort, "n": m4["n"],
+              "accuracy_4": round(m4["accuracy"], 3), "macro_f1_4": round(m4["macro_f1"], 3),
+              "accuracy_3": round(m3["accuracy"], 3), "macro_f1_3": round(m3["macro_f1"], 3),
+              "kappa_3": round(m3["kappa"], 3), "f1_3": {k: round(v, 3) for k, v in m3["f1"].items()},
+              "confusion_3": m3["confusion"], "requests": usage.requests, "cached": usage.cached_requests,
+              "tokens_in": usage.input_tokens, "tokens_out": usage.output_tokens, "backend": args.backend,
+              "api_equiv_cost_usd": round(usage.cost(), 4)}
+    print(_json.dumps(report, indent=2))
+    path = Path("docs/results/llm_eval.jsonl")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a") as f:
+        f.write(_json.dumps(report) + "\n")
+    return 0
+
+
+def _llm_run(args: argparse.Namespace, client) -> int:
+    import json as _json
+
+    from ecblab.llm import run
+    from ecblab.llm.label import Cache
+
+    def lake():
+        from ecblab.lake.core import Lake, get_spark
+
+        return Lake(get_spark(), landing_root=str(args.landing.resolve()), base_path=str(args.path.resolve()))
+
+    cache = Cache(args.cache)
+    if args.action == "export":
+        print(f"{run.export(lake(), args.changes)} changes -> {args.changes}")
+    elif args.action == "label":
+        logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+        report = run.label_all(client, run.load_items(args.changes), args.model, args.effort, cache, args.workers)
+        print(_json.dumps(report, indent=2))
+    else:
+        rows = run.collect(run.load_items(args.changes), args.model, args.effort, cache)
+        print(f"{run.load(lake(), rows)} rows -> silver.change_label")
+    return 0
 
 
 def _dbx(args: argparse.Namespace) -> int:

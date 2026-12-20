@@ -6,7 +6,7 @@ from ecblab.quality.engine import Contract, check_volume, load_contracts
 
 def test_every_packaged_contract_parses_and_covers_every_table():
     contracts = load_contracts()
-    assert len(contracts) == 17
+    assert len(contracts) == 19
     assert {c.layer for c in contracts.values()} == {"bronze", "silver", "gold"}
     for c in contracts.values():
         assert c.columns, f"{c.table} declares no schema"

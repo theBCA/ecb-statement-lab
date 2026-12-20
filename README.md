@@ -13,10 +13,10 @@ every claim is checked against market data.
 | 1 | Ingestion: statements, market series, EA-MPD into a raw landing zone | done |
 | 2 | Lakehouse: Delta Bronze + Silver, local Spark and Databricks serverless | done |
 | 3 | Gold star schema in SQL (SCD2 windows, as-of joins, analysis mart), 21 checks | done |
-| 4 | Data contracts per table (15), severities, stored history, volume checks | done |
+| 4 | Data contracts per table, severities, stored history, volume checks | done |
 | 5 | Statement diff: DP sentence alignment, word-level changes, text features | done |
-| 6 | LLM labelling with a gold set and measured accuracy | next |
-| 7 | Event study, baselines, out-of-sample | |
+| 6 | LLM labelling of 23k changes, measured on human-labelled ECB sentences (κ 0.52), zero API cost | done |
+| 7 | Event study, baselines, out-of-sample | next |
 | 8 | API + agent | |
 | 9 | CI/CD, Asset Bundles, Terraform | |
 
@@ -30,8 +30,13 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 
 # Lakehouse (needs Java 17/21, see .envrc.example)
 .venv/bin/pip install -e ".[dev,spark]"
-.venv/bin/ecblab lake build                 # Bronze + Silver + Gold + 104 contract checks
+.venv/bin/ecblab lake build                 # Bronze + Silver + Gold + 123 contract checks
 .venv/bin/ecblab lake check                 # contracts only, results stored in ops.dq_results
+
+# LLM labelling (Claude subscription via the Claude Code CLI; --backend api for Console credits)
+.venv/bin/pip install -e ".[dev,spark,llm]"
+.venv/bin/ecblab llm eval --split val      # accuracy on human-labelled ECB sentences
+.venv/bin/ecblab llm export && .venv/bin/ecblab llm label && .venv/bin/ecblab llm load
 
 # Databricks (OAuth in the browser; host in .envrc.example)
 .venv/bin/pip install -e ".[databricks]"
@@ -42,3 +47,6 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 - ECB monetary policy statements, ecb.europa.eu
 - ECB Data Portal: euro area AAA yield curve (2y, 10y), EUR/USD reference rate
 - EA-MPD (Altavilla et al. 2019): intraday price changes around ECB announcements
+- Evaluation only, downloaded not committed: gtfintechlab/european_central_bank
+  (Shah, Sukhani, Pardawala et al. 2025), human stance labels, CC BY-NC-SA 4.0.
+  The author did not hand-label: accuracy claims rest on these published labels.

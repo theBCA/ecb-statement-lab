@@ -1,0 +1,42 @@
+table = "gold.meeting_stance"
+description = "Per policy meeting: net direction of the LLM-labelled statement changes."
+
+[columns]
+meeting_key     = { type = "int", nullable = false }
+meeting_date    = { type = "date", nullable = false }
+n_labelled      = { type = "bigint", nullable = false }
+n_hawkish       = { type = "bigint", nullable = false }
+n_dovish        = { type = "bigint", nullable = false }
+n_neutral       = { type = "bigint", nullable = false }
+stance_shift    = { type = "double", nullable = false }
+net_hawkishness = { type = "double", nullable = false }
+net_policy      = { type = "bigint", nullable = false }
+net_outlook     = { type = "bigint", nullable = false }
+model           = { type = "string", nullable = false }
+
+[[checks]]
+name = "meeting_key unique"
+unique = ["meeting_key"]
+
+[[checks]]
+name = "meeting exists"
+references = { column = "meeting_key", to = "gold.dim_meeting" }
+
+[[checks]]
+name = "counts add up"
+fail_when = "n_hawkish + n_dovish + n_neutral <> n_labelled"
+
+[[checks]]
+name = "net hawkishness in [-1, 1]"
+range = { column = "net_hawkishness", min = -1, max = 1 }
+
+[[checks]]
+name = "stance shift in [-2, 2]"
+range = { column = "stance_shift", min = -2, max = 2 }
+
+[[checks]]
+name = "one row per text-change meeting"
+sql = """
+SELECT t.meeting_key FROM {{ ref('gold', 'meeting_text_change') }} t
+LEFT JOIN {{ this }} s USING (meeting_key) WHERE s.meeting_key IS NULL
+"""

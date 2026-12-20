@@ -15,6 +15,7 @@ if not os.environ.get("JAVA_HOME"):
 
 from ecblab.lake.bronze import build_bronze  # noqa: E402
 from ecblab.gold.runner import build_gold  # noqa: E402
+from ecblab.llm.run import change_id, load as load_labels  # noqa: E402
 from ecblab.lake.core import Lake, get_spark  # noqa: E402
 from ecblab.lake.silver import build_silver  # noqa: E402
 from ecblab.quality.engine import Contract, check_schema, run_contracts  # noqa: E402
@@ -68,6 +69,18 @@ def built(tmp_path_factory):
     lake = Lake(get_spark("test"), landing_root=str(root / "landing"), base_path=str(root / "lake"))
     first, second = build_bronze(lake), build_bronze(lake)
     build_silver(lake)
+    # Stand-in for the LLM run (ecblab llm label/load): fixed labels, same loader.
+    fake = {"modified": [("hawkish", "policy_rates")], "added": [("hawkish", "inflation")],
+            "deleted": [("dovish", "risks"), ("neutral", "other")]}
+    labels = []
+    for c in lake.read("silver", "sentence_alignment").filter("op <> 'unchanged'").orderBy("align_seq").collect():
+        stance, topic = fake[c.op].pop(0)
+        labels.append({"change_id": change_id(str(c.meeting_date), c.align_seq), "meeting_date": str(c.meeting_date),
+                       "align_seq": c.align_seq, "op": c.op,
+                       "before_stance": "neutral" if c.prev_sentence else None,
+                       "after_stance": "hawkish" if c.sentence else None,
+                       "change_stance": stance, "topic": topic, "model": "fake", "effort": "low"})
+    load_labels(lake, labels)
     build_gold(lake)
     return lake, first, second
 
@@ -186,6 +199,14 @@ def test_meeting_text_change_summarises_the_alignment(lake):
     assert t["is_projection_month"] is True and t["prev_statement_is_short"] is True
     mart = {r.meeting_date: r for r in lake.read("gold", "meeting_reaction").collect()}
     assert mart[date(2026, 12, 17)].n_modified == 1 and mart[date(2024, 1, 25)].n_modified is None
+
+
+def test_meeting_stance_nets_the_change_labels(lake):
+    [m] = [r.asDict() for r in lake.read("gold", "meeting_stance").collect()]
+    assert (m["n_labelled"], m["n_hawkish"], m["n_dovish"], m["n_neutral"]) == (4, 2, 1, 1)
+    assert m["net_hawkishness"] == 0.25 and m["net_policy"] == 1
+    # Fixture sentence stances: before = neutral, after = hawkish -> modified +1, added +1, deleted 0.
+    assert m["stance_shift"] == 0.5
 
 
 # ---------- data contracts ----------

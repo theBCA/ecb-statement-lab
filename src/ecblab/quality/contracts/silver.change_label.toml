@@ -1,0 +1,56 @@
+table = "silver.change_label"
+description = "LLM stance and topic label for every changed sentence (ecblab llm label/load)."
+
+[columns]
+change_id     = { type = "string", nullable = false }
+meeting_date  = { type = "date", nullable = false }
+align_seq     = { type = "bigint", nullable = false }
+op            = { type = "string", nullable = false }
+before_stance = { type = "string" }
+after_stance  = { type = "string" }
+change_stance = { type = "string", nullable = false }
+topic         = { type = "string", nullable = false }
+model         = { type = "string", nullable = false }
+effort        = { type = "string", nullable = false }
+
+[[checks]]
+name = "change_id unique"
+unique = ["change_id"]
+
+[[checks]]
+name = "change stance is known"
+accepted_values = { column = "change_stance", values = ["hawkish", "dovish", "neutral"] }
+
+[[checks]]
+name = "topic is known"
+accepted_values = { column = "topic", values = ["policy_rates", "forward_guidance", "inflation", "growth", "risks", "balance_sheet", "financial_conditions", "other"] }
+
+[[checks]]
+name = "sentence stances only on the sides that exist"
+fail_when = """
+(op = 'added' AND before_stance IS NOT NULL) OR (op = 'deleted' AND after_stance IS NOT NULL)
+OR (before_stance IS NOT NULL AND before_stance NOT IN ('hawkish', 'dovish', 'neutral', 'irrelevant'))
+OR (after_stance IS NOT NULL AND after_stance NOT IN ('hawkish', 'dovish', 'neutral', 'irrelevant'))
+"""
+show = ["change_id", "op", "before_stance", "after_stance"]
+
+# Coverage: the label run is resumable; a partial run must not pass silently.
+[[checks]]
+name = "every change is labelled"
+sql = """
+SELECT a.meeting_date, a.align_seq, a.op
+FROM {{ ref('silver', 'sentence_alignment') }} a
+LEFT JOIN {{ this }} l ON l.meeting_date = a.meeting_date AND l.align_seq = a.align_seq
+WHERE a.op <> 'unchanged' AND l.change_id IS NULL
+"""
+
+[[checks]]
+name = "labels point at a real change"
+sql = """
+SELECT l.change_id FROM {{ this }} l
+LEFT JOIN {{ ref('silver', 'sentence_alignment') }} a ON a.meeting_date = l.meeting_date AND a.align_seq = l.align_seq
+WHERE a.op IS NULL OR a.op = 'unchanged' OR a.op <> l.op
+"""
+
+[volume]
+max_drop_pct = 5
