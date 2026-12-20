@@ -24,6 +24,10 @@ change_intensity       = { type = "double" }
 doc_jaccard            = { type = "double" }
 is_projection_month    = { type = "boolean" }
 prev_statement_is_short = { type = "boolean" }
+stance_shift           = { type = "double" }
+net_hawkishness        = { type = "double" }
+net_policy             = { type = "bigint" }
+net_outlook            = { type = "bigint" }
 
 [[checks]]
 name = "one row per meeting"

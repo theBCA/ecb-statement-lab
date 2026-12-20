@@ -14,6 +14,7 @@ dev = ["pytest>=8", "respx>=0.21"]
 spark = ["pyspark==4.0.*", "delta-spark==4.0.*"]
 databricks = ["databricks-sdk>=0.50"]
 llm = ["anthropic>=2.0", "pyarrow>=15"]
+analysis = ["pandas>=2.2", "statsmodels>=0.14"]
 
 [project.scripts]
 ecblab = "ecblab.cli:run"

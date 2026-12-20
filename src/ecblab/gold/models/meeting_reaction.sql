@@ -37,9 +37,11 @@ SELECT
   p.eurusd_conference_pct, p.stoxx50_conference_pct,
   d.aaa2y_daily_bp, d.eurusd_daily_pct,
   t.n_modified, t.n_added, t.n_deleted, t.change_intensity, t.doc_jaccard,
-  t.is_projection_month, t.prev_statement_is_short
+  t.is_projection_month, t.prev_statement_is_short,
+  s.stance_shift, s.net_hawkishness, s.net_policy, s.net_outlook
 FROM {{ ref('gold', 'dim_meeting') }} m
 LEFT JOIN pivot p USING (meeting_key)
 LEFT JOIN daily d USING (meeting_key)
 LEFT JOIN {{ ref('gold', 'meeting_text_change') }} t USING (meeting_key)
+LEFT JOIN {{ ref('gold', 'meeting_stance') }} s USING (meeting_key)
 WHERE m.has_statement AND m.is_policy_meeting IS DISTINCT FROM FALSE

@@ -55,6 +55,10 @@ def main(argv: list[str] | None = None) -> int:
                      help="subscription: Claude Code CLI on a Claude plan (no key, no credits); api: Console credits")
     llm.add_argument("--config-dir", default="~/.claude-acct2", help="CLAUDE_CONFIG_DIR of the subscription account")
 
+    study = sub.add_parser("study", help="phase 7 event study on gold.meeting_reaction")
+    study.add_argument("--path", type=Path, default=Path("data/lake"), help="local Delta root")
+    study.add_argument("--out", type=Path, default=Path("docs/results/event_study.json"))
+
     dbx = sub.add_parser("dbx", help="Databricks: login check, setup, upload, run")
     dbx.add_argument("action", choices=["whoami", "setup", "upload", "run"])
     dbx.add_argument("--host", help="workspace URL (default: $DATABRICKS_HOST)")
@@ -72,6 +76,8 @@ def main(argv: list[str] | None = None) -> int:
         return _dbx(args)
     if args.command == "llm":
         return _llm(args)
+    if args.command == "study":
+        return _study(args)
 
     zone = LandingZone(args.landing)
     years = range(args.start, args.end + 1)
@@ -180,6 +186,23 @@ def _llm_run(args: argparse.Namespace, client) -> int:
     else:
         rows = run.collect(run.load_items(args.changes), args.model, args.effort, cache)
         print(f"{run.load(lake(), rows)} rows -> silver.change_label")
+    return 0
+
+
+def _study(args: argparse.Namespace) -> int:
+    import json as _json
+
+    from ecblab.analysis.event_study import run
+    from ecblab.lake.core import Lake, get_spark
+
+    lake = Lake(get_spark(), landing_root=str(args.landing.resolve()), base_path=str(args.path.resolve()))
+    res = run(lake.read("gold", "meeting_reaction").toPandas())
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(_json.dumps(res, indent=2) + "\n")
+    for key in ("h1", "h2", "robustness", "exploratory"):
+        for f in res[key]:
+            print(f"{f['name']:<44} coef {f['coef']:>8.3f}  t {f['t']:>6.2f}  p {f['p']:.3f}  n {f['n']}")
+    print(_json.dumps(res["oos"], indent=2))
     return 0
 
 

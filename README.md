@@ -16,8 +16,8 @@ every claim is checked against market data.
 | 4 | Data contracts per table, severities, stored history, volume checks | done |
 | 5 | Statement diff: DP sentence alignment, word-level changes, text features | done |
 | 6 | LLM labelling of 23k changes, measured on human-labelled ECB sentences (κ 0.52), zero API cost | done |
-| 7 | Event study, baselines, out-of-sample | next |
-| 8 | API + agent | |
+| 7 | Event study: wording direction explains the 2y OIS move beyond the decision (p 0.017, pre-2011 driven); amount of change does not | done |
+| 8 | API + agent | next |
 | 9 | CI/CD, Asset Bundles, Terraform | |
 
 Design notes per phase: [`docs/notes/`](docs/notes/).
@@ -37,6 +37,10 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 .venv/bin/pip install -e ".[dev,spark,llm]"
 .venv/bin/ecblab llm eval --split val      # accuracy on human-labelled ECB sentences
 .venv/bin/ecblab llm export && .venv/bin/ecblab llm label && .venv/bin/ecblab llm load
+
+# Event study (phase 7)
+.venv/bin/pip install -e ".[analysis]"
+.venv/bin/ecblab study                      # -> docs/results/event_study.json
 
 # Databricks (OAuth in the browser; host in .envrc.example)
 .venv/bin/pip install -e ".[databricks]"
