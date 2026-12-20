@@ -17,8 +17,8 @@ every claim is checked against market data.
 | 5 | Statement diff: DP sentence alignment, word-level changes, text features | done |
 | 6 | LLM labelling of 23k changes, measured on human-labelled ECB sentences (κ 0.52), zero API cost | done |
 | 7 | Event study: wording direction explains the 2y OIS move beyond the decision (p 0.017, pre-2011 driven); amount of change does not | done |
-| 8 | API + agent | next |
-| 9 | CI/CD, Asset Bundles, Terraform | |
+| 8 | Serving: DuckDB snapshot, FastAPI, MCP server; Claude assistant over the tools (14/14 on a computed question set) | done |
+| 9 | CI/CD, Asset Bundles, Terraform | next |
 
 Design notes per phase: [`docs/notes/`](docs/notes/).
 
@@ -41,6 +41,12 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 # Event study (phase 7)
 .venv/bin/pip install -e ".[analysis]"
 .venv/bin/ecblab study                      # -> docs/results/event_study.json
+
+# Serving + assistant (phase 8)
+.venv/bin/pip install -e ".[serve]"
+.venv/bin/ecblab serve build                # lake -> data/serve/ecblab.duckdb
+.venv/bin/ecblab serve api                  # http://127.0.0.1:8000/docs
+.venv/bin/ecblab serve ask "Which meetings moved 2-year OIS the most?"
 
 # Databricks (OAuth in the browser; host in .envrc.example)
 .venv/bin/pip install -e ".[databricks]"

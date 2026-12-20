@@ -55,6 +55,17 @@ def main(argv: list[str] | None = None) -> int:
                      help="subscription: Claude Code CLI on a Claude plan (no key, no credits); api: Console credits")
     llm.add_argument("--config-dir", default="~/.claude-acct2", help="CLAUDE_CONFIG_DIR of the subscription account")
 
+    serve = sub.add_parser("serve", help="phase 8: serving snapshot, API, MCP server, assistant")
+    serve.add_argument("action", choices=["build", "api", "mcp", "ask", "eval"])
+    serve.add_argument("question", nargs="?", help="for ask")
+    serve.add_argument("--db", type=Path, default=Path("data/serve/ecblab.duckdb"))
+    serve.add_argument("--path", type=Path, default=Path("data/lake"), help="local Delta root (build)")
+    serve.add_argument("--study", type=Path, default=Path("docs/results/event_study.json"))
+    serve.add_argument("--port", type=int, default=8000)
+    serve.add_argument("--model", default="haiku", help="CLI model alias for ask/eval")
+    serve.add_argument("--config-dir", default="~/.claude-acct2", help="CLAUDE_CONFIG_DIR of the subscription")
+    serve.add_argument("--out", type=Path, default=Path("docs/results/ask_eval.jsonl"))
+
     study = sub.add_parser("study", help="phase 7 event study on gold.meeting_reaction")
     study.add_argument("--path", type=Path, default=Path("data/lake"), help="local Delta root")
     study.add_argument("--out", type=Path, default=Path("docs/results/event_study.json"))
@@ -78,6 +89,8 @@ def main(argv: list[str] | None = None) -> int:
         return _llm(args)
     if args.command == "study":
         return _study(args)
+    if args.command == "serve":
+        return _serve(args)
 
     zone = LandingZone(args.landing)
     years = range(args.start, args.end + 1)
@@ -186,6 +199,73 @@ def _llm_run(args: argparse.Namespace, client) -> int:
     else:
         rows = run.collect(run.load_items(args.changes), args.model, args.effort, cache)
         print(f"{run.load(lake(), rows)} rows -> silver.change_label")
+    return 0
+
+
+def _serve(args: argparse.Namespace) -> int:
+    import json as _json
+
+    if args.action == "build":
+        from ecblab.lake.core import Lake, get_spark
+        from ecblab.serve.snapshot import build
+
+        lake = Lake(get_spark(), landing_root=str(args.landing.resolve()), base_path=str(args.path.resolve()))
+        print(f"snapshot {args.db}: {build(lake, args.db, args.study)}")
+        return 0
+    if args.action == "api":
+        import uvicorn
+
+        from ecblab.serve.api import create_app
+
+        uvicorn.run(create_app(args.db), host="127.0.0.1", port=args.port)
+        return 0
+    if args.action == "mcp":
+        from ecblab.serve.mcp_server import create_server
+
+        create_server(args.db).run("stdio")
+        return 0
+
+    from ecblab.llm.run import usage_ok
+    from ecblab.serve.ask import ask
+
+    if args.action == "ask":
+        if not args.question:
+            raise SystemExit("ask needs a question")
+        a = ask(args.question, args.db, args.model, args.config_dir)
+        print(a.text)
+        print("\n-- tools: " + ", ".join(f"{c['tool']}({_json.dumps(c['input'])})" for c in a.tool_calls))
+        return 0
+
+    from datetime import datetime as _dt
+
+    from ecblab.serve.ask_eval import cases, check
+    from ecblab.serve.store import Store
+
+    rows, passed = [], 0
+    for case in cases(Store(args.db)):
+        ok_to_go, wait = usage_ok()
+        if not ok_to_go:
+            print("weekly limit reached: stopping")
+            break
+        if wait:
+            import time
+
+            time.sleep(wait)
+        try:
+            a = ask(case.question, args.db, args.model, args.config_dir)
+            ok, text, calls, cost = check(case, a.text), a.text, a.tool_calls, a.cost_usd
+        except Exception as e:  # noqa: BLE001 - a failed case is a failed case
+            ok, text, calls, cost = False, f"ERROR: {e}", [], 0.0
+        passed += ok
+        rows.append({"id": case.id, "ok": ok, "expect": case.expect, "answer": text,
+                     "tools": [c["tool"] for c in calls], "cost_usd": round(cost, 5)})
+        print(f"{'PASS' if ok else 'FAIL'}  {case.id:<16} tools={len(calls)}  {text[:90]!r}")
+    summary = {"run_at": _dt.now().isoformat(timespec="seconds"), "model": args.model,
+               "passed": passed, "n": len(rows), "cost_usd": round(sum(r["cost_usd"] for r in rows), 4), "cases": rows}
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    with args.out.open("a") as f:
+        f.write(_json.dumps(summary) + "\n")
+    print(f"{passed}/{len(rows)} passed, API-equivalent cost ${summary['cost_usd']}")
     return 0
 
 
