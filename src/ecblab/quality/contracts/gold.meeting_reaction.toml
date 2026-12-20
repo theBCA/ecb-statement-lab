@@ -17,6 +17,13 @@ eurusd_conference_pct  = { type = "double" }
 stoxx50_conference_pct = { type = "double" }
 aaa2y_daily_bp         = { type = "double" }
 eurusd_daily_pct       = { type = "double" }
+n_modified             = { type = "bigint" }
+n_added                = { type = "bigint" }
+n_deleted              = { type = "bigint" }
+change_intensity       = { type = "double" }
+doc_jaccard            = { type = "double" }
+is_projection_month    = { type = "boolean" }
+prev_statement_is_short = { type = "boolean" }
 
 [[checks]]
 name = "one row per meeting"

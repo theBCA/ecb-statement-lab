@@ -9,6 +9,7 @@ Tables
     statement_sentences   one row per sentence of the prepared statement
     market_daily          one row per (series, business day)
     eampd_windows         one row per (event, window, instrument), latest dataset release
+    sentence_alignment    one row per alignment op between a statement and the previous one
 """
 from __future__ import annotations
 
@@ -160,6 +161,77 @@ def build_sentences(statements: DataFrame) -> DataFrame:
     )
 
 
+ALIGN_SCHEMA = T.ArrayType(
+    T.StructType(
+        [
+            T.StructField("op", T.StringType()),
+            T.StructField("old_idx", T.IntegerType()),
+            T.StructField("new_idx", T.IntegerType()),
+            T.StructField("similarity", T.DoubleType()),
+            T.StructField("removed", T.StringType()),
+            T.StructField("inserted", T.StringType()),
+        ]
+    )
+)
+
+
+@F.udf(ALIGN_SCHEMA)
+def _align_udf(old: list[str] | None, new: list[str] | None):
+    from dataclasses import astuple
+
+    from ecblab.text.diff import align
+
+    return [astuple(op) for op in align(old or [], new or [])]
+
+
+def build_sentence_alignment(statements: DataFrame, sentences: DataFrame) -> DataFrame:
+    """Each statement against the previous one, sentence by sentence.
+
+    Pairs are consecutive statements of policy meetings (non-policy pages such
+    as stress-test results would make meaningless diffs). Boilerplate lines
+    ("Good afternoon") are left out before aligning.
+    """
+    meetings = statements.filter("is_policy_meeting IS DISTINCT FROM FALSE AND parse_error IS NULL").select(
+        "meeting_date", F.lag("meeting_date").over(Window.orderBy("meeting_date")).alias("prev_meeting_date")
+    )
+    # sort_array on a struct sorts by its first field: sentences in reading order.
+    per_meeting = (
+        sentences.filter("NOT is_boilerplate")
+        .groupBy("meeting_date")
+        .agg(F.sort_array(F.collect_list(F.struct("sentence_seq", "sentence_id", "sentence"))).alias("s"))
+    )
+    cur, prev = per_meeting.alias("cur"), per_meeting.alias("prev")
+    pairs = (
+        meetings.filter("prev_meeting_date IS NOT NULL")
+        .join(cur, "meeting_date")
+        .join(prev, F.col("prev_meeting_date") == F.col("prev.meeting_date"))
+        .select(
+            F.col("cur.meeting_date").alias("meeting_date"),
+            "prev_meeting_date",
+            F.col("cur.s").alias("cur_s"),
+            F.col("prev.s").alias("prev_s"),
+        )
+    )
+    ops = pairs.select(
+        "meeting_date", "prev_meeting_date", "cur_s", "prev_s",
+        F.posexplode(_align_udf(F.col("prev_s.sentence"), F.col("cur_s.sentence"))).alias("align_seq", "o"),
+    )
+    pick = lambda arr, idx: F.when(F.col(idx).isNotNull(), F.element_at(F.col(arr), F.col(idx) + 1))  # noqa: E731
+    return ops.select(
+        "meeting_date",
+        "prev_meeting_date",
+        "align_seq",
+        F.col("o.op").alias("op"),
+        pick("prev_s", "o.old_idx").getField("sentence_id").alias("prev_sentence_id"),
+        pick("cur_s", "o.new_idx").getField("sentence_id").alias("sentence_id"),
+        pick("prev_s", "o.old_idx").getField("sentence").alias("prev_sentence"),
+        pick("cur_s", "o.new_idx").getField("sentence").alias("sentence"),
+        F.col("o.similarity").alias("similarity"),
+        F.col("o.removed").alias("removed_words"),
+        F.col("o.inserted").alias("inserted_words"),
+    )
+
+
 def build_market_daily(lake: Lake) -> DataFrame:
     raw = lake.read("bronze", "market_raw")
     typed = raw.select(
@@ -184,5 +256,9 @@ def build_silver(lake: Lake) -> dict[str, int]:
     counts["statements"] = lake.overwrite(build_statements(lake, eampd), "silver", "statements")
     statements = lake.read("silver", "statements")
     counts["statement_sentences"] = lake.overwrite(build_sentences(statements), "silver", "statement_sentences")
+    sentences = lake.read("silver", "statement_sentences")
+    counts["sentence_alignment"] = lake.overwrite(
+        build_sentence_alignment(statements, sentences), "silver", "sentence_alignment"
+    )
     counts["market_daily"] = lake.overwrite(build_market_daily(lake), "silver", "market_daily")
     return counts

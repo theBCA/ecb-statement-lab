@@ -1,0 +1,40 @@
+table = "gold.meeting_text_change"
+description = "Per policy meeting: how much the statement changed versus the previous one."
+
+[columns]
+meeting_key               = { type = "int", nullable = false }
+prev_meeting_key          = { type = "int", nullable = false }
+meeting_date              = { type = "date", nullable = false }
+prev_meeting_date         = { type = "date", nullable = false }
+days_since_prev_statement = { type = "int", nullable = false }
+n_sentences               = { type = "bigint", nullable = false }
+n_unchanged               = { type = "bigint", nullable = false }
+n_modified                = { type = "bigint", nullable = false }
+n_moved                   = { type = "bigint", nullable = false }
+n_added                   = { type = "bigint", nullable = false }
+n_deleted                 = { type = "bigint", nullable = false }
+change_intensity          = { type = "double", nullable = false }
+doc_jaccard               = { type = "double", nullable = false }
+is_projection_month       = { type = "boolean", nullable = false }
+prev_statement_is_short   = { type = "boolean", nullable = false }
+
+[[checks]]
+name = "meeting_key unique"
+unique = ["meeting_key"]
+
+[[checks]]
+name = "meeting exists"
+references = { column = "meeting_key", to = "gold.dim_meeting" }
+
+[[checks]]
+name = "sentence counts add up"
+fail_when = "n_unchanged + n_modified + n_moved + n_added <> n_sentences"
+show = ["meeting_date"]
+
+[[checks]]
+name = "scores are in [0, 1]"
+fail_when = "change_intensity NOT BETWEEN 0 AND 1 OR doc_jaccard NOT BETWEEN 0 AND 1"
+show = ["meeting_date", "change_intensity", "doc_jaccard"]
+
+[volume]
+max_drop_pct = 5

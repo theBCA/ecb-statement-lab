@@ -1,0 +1,66 @@
+table = "silver.sentence_alignment"
+description = "Sentence alignment of each policy statement against the previous one."
+
+[columns]
+meeting_date      = { type = "date", nullable = false }
+prev_meeting_date = { type = "date", nullable = false }
+align_seq         = { type = "int", nullable = false }
+op                = { type = "string", nullable = false }
+prev_sentence_id  = { type = "string" }
+sentence_id       = { type = "string" }
+prev_sentence     = { type = "string" }
+sentence          = { type = "string" }
+similarity        = { type = "double", nullable = false }
+removed_words     = { type = "string" }
+inserted_words    = { type = "string" }
+
+[[checks]]
+name = "op is known"
+accepted_values = { column = "op", values = ["unchanged", "modified", "moved", "added", "deleted"] }
+
+[[checks]]
+name = "(meeting, align_seq) unique"
+unique = ["meeting_date", "align_seq"]
+
+[[checks]]
+name = "ops have the sides they need"
+fail_when = """
+(op IN ('unchanged', 'modified', 'moved') AND (sentence_id IS NULL OR prev_sentence_id IS NULL))
+OR (op = 'added' AND (sentence_id IS NULL OR prev_sentence_id IS NOT NULL))
+OR (op = 'deleted' AND (prev_sentence_id IS NULL OR sentence_id IS NOT NULL))
+"""
+show = ["meeting_date", "align_seq", "op"]
+
+[[checks]]
+name = "similarity agrees with the op"
+fail_when = """
+(op = 'unchanged' AND similarity <> 1.0)
+OR (op = 'modified' AND (similarity < 0.5 OR similarity >= 1.0))
+OR (op IN ('added', 'deleted') AND similarity <> 0.0)
+"""
+show = ["meeting_date", "align_seq", "op", "similarity"]
+
+# Conservation: every non-boilerplate sentence of both statements appears exactly once.
+[[checks]]
+name = "every new sentence is accounted for exactly once"
+sql = """
+SELECT s.sentence_id, count(a.sentence_id) AS n
+FROM {{ ref('silver', 'statement_sentences') }} s
+JOIN (SELECT DISTINCT meeting_date FROM {{ this }}) m USING (meeting_date)
+LEFT JOIN {{ this }} a ON a.sentence_id = s.sentence_id
+WHERE NOT s.is_boilerplate
+GROUP BY s.sentence_id HAVING count(a.sentence_id) <> 1
+"""
+
+[[checks]]
+name = "every old sentence is accounted for exactly once per pair"
+sql = """
+SELECT m.meeting_date, s.sentence_id, count(a.prev_sentence_id) AS n
+FROM (SELECT DISTINCT meeting_date, prev_meeting_date FROM {{ this }}) m
+JOIN {{ ref('silver', 'statement_sentences') }} s ON s.meeting_date = m.prev_meeting_date AND NOT s.is_boilerplate
+LEFT JOIN {{ this }} a ON a.meeting_date = m.meeting_date AND a.prev_sentence_id = s.sentence_id
+GROUP BY m.meeting_date, s.sentence_id HAVING count(a.prev_sentence_id) <> 1
+"""
+
+[volume]
+max_drop_pct = 5

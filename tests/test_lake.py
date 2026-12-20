@@ -51,7 +51,8 @@ def built(tmp_path_factory):
     zone.write("ecb_statements", "2024-02-11", "u2", statement_page(  # not in the EA-MPD calendar
         "<p>Results of the stress test.</p>"), ".html")
     zone.write("ecb_statements", "2026-12-17", "u3", statement_page(  # after EA-MPD coverage
-        "<p>Rates are unchanged.</p><p>We are now ready to take your questions.</p>"), ".html")
+        "<p>The Governing Council decided to keep rates unchanged. Inflation is 2.1 per cent.</p>"
+        "<p>Trade tensions are rising.</p><p>We are now ready to take your questions.</p>"), ".html")
 
     # Two series whose CSVs order their columns differently (the real YC vs EXR files).
     zone.write("ecb_market", "ea_aaa_2y/2024", "m1",
@@ -161,6 +162,30 @@ def test_meeting_reaction_pivots_one_row_per_meeting(lake):
     assert set(by_date) == {date(2024, 1, 25), date(2026, 12, 17)}  # has a statement, not a non-policy event
     r = by_date[date(2024, 1, 25)]
     assert (r["ois2y_release_bp"], r["de2y_conference_bp"], r["eurusd_conference_pct"]) == (-2.6, -2.7, 0.06)
+
+
+# ---------- statement diff ----------
+
+def test_alignment_pairs_consecutive_policy_statements(lake):
+    rows = [r.asDict() for r in lake.read("silver", "sentence_alignment").orderBy("align_seq").collect()]
+    # 2024-02-11 (stress test, not a policy meeting) is skipped: 2026-12-17 is compared with 2024-01-25.
+    assert {(r["meeting_date"], r["prev_meeting_date"]) for r in rows} == {(date(2026, 12, 17), date(2024, 1, 25))}
+    assert [(r["op"], r["removed_words"], r["inserted_words"]) for r in rows] == [
+        ("unchanged", None, None),
+        ("modified", "2.9", "2.1"),
+        ("deleted", "inflation fell", None),
+        ("deleted", "wages rose", None),
+        ("added", None, "trade tensions are rising"),
+    ]
+    assert rows[1]["prev_sentence_id"] == "2024-01-25-0001" and rows[1]["sentence_id"] == "2026-12-17-0001"
+
+
+def test_meeting_text_change_summarises_the_alignment(lake):
+    [t] = [r.asDict() for r in lake.read("gold", "meeting_text_change").collect()]
+    assert (t["n_sentences"], t["n_unchanged"], t["n_modified"], t["n_added"], t["n_deleted"]) == (3, 1, 1, 1, 2)
+    assert t["is_projection_month"] is True and t["prev_statement_is_short"] is True
+    mart = {r.meeting_date: r for r in lake.read("gold", "meeting_reaction").collect()}
+    assert mart[date(2026, 12, 17)].n_modified == 1 and mart[date(2024, 1, 25)].n_modified is None
 
 
 # ---------- data contracts ----------

@@ -14,8 +14,8 @@ every claim is checked against market data.
 | 2 | Lakehouse: Delta Bronze + Silver, local Spark and Databricks serverless | done |
 | 3 | Gold star schema in SQL (SCD2 windows, as-of joins, analysis mart), 21 checks | done |
 | 4 | Data contracts per table (15), severities, stored history, volume checks | done |
-| 5 | Statement diff: sentence alignment | next |
-| 6 | LLM labelling with a gold set and measured accuracy | |
+| 5 | Statement diff: DP sentence alignment, word-level changes, text features | done |
+| 6 | LLM labelling with a gold set and measured accuracy | next |
 | 7 | Event study, baselines, out-of-sample | |
 | 8 | API + agent | |
 | 9 | CI/CD, Asset Bundles, Terraform | |
@@ -30,7 +30,7 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 
 # Lakehouse (needs Java 17/21, see .envrc.example)
 .venv/bin/pip install -e ".[dev,spark]"
-.venv/bin/ecblab lake build                 # Bronze + Silver + Gold + 90 contract checks
+.venv/bin/ecblab lake build                 # Bronze + Silver + Gold + 104 contract checks
 .venv/bin/ecblab lake check                 # contracts only, results stored in ops.dq_results
 
 # Databricks (OAuth in the browser; host in .envrc.example)
