@@ -74,3 +74,14 @@ standard deviation of 4.2 bp. R² rises from 0.055 to 0.078.
   labelling run.
 - Hiking meetings read slightly dovish in the spot check (phase 6): the score
   captures the outlook text more than the decision.
+- **No untouched holdout yet.** Labeller settings were chosen on the validation split and
+  the test split was scored once (phase 6). The out-of-sample test above predicts each
+  year from earlier years only. But every meeting with EA-MPD data (up to 2025-10-30) was
+  used while building the study. The eight 2026 statements are labelled but have no
+  intraday reaction in EA-MPD yet: they are the natural holdout once the database is
+  updated. The predictions should be frozen before that data arrives.
+- **Possible look-ahead in the labeller.** Claude Haiku's training data may include these
+  statements and the market commentary that followed them, so a "hawkish" label could
+  partly reflect hindsight. This is not tested. A check would compare label quality and
+  the stance-move relation for statements published after the model's training cutoff
+  with those published before it.
