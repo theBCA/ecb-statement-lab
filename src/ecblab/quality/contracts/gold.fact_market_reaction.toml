@@ -1,0 +1,39 @@
+table = "gold.fact_market_reaction"
+description = "Intraday change per (meeting, window version, instrument). Source: EA-MPD."
+
+[columns]
+meeting_key    = { type = "int", nullable = false }
+window_key     = { type = "string", nullable = false }
+instrument_key = { type = "string", nullable = false }
+change         = { type = "double", nullable = false }
+unit           = { type = "string", nullable = false }
+eampd_release  = { type = "string", nullable = false }
+
+[[checks]]
+name = "grain unique"
+unique = ["meeting_key", "window_key", "instrument_key"]
+
+[[checks]]
+name = "meeting exists"
+references = { column = "meeting_key", to = "gold.dim_meeting" }
+
+[[checks]]
+name = "window exists"
+references = { column = "window_key", to = "gold.dim_window" }
+
+[[checks]]
+name = "instrument exists"
+references = { column = "instrument_key", to = "gold.dim_instrument" }
+
+# Conservation: the SCD2 range join neither drops nor duplicates observations.
+[[checks]]
+name = "every EA-MPD observation matched exactly one window version"
+sql = """
+SELECT s.n AS silver_rows, f.n AS fact_rows
+FROM (SELECT count(*) AS n FROM {{ ref('silver', 'eampd_windows') }} WHERE change IS NOT NULL) s
+CROSS JOIN (SELECT count(*) AS n FROM {{ this }}) f
+WHERE s.n <> f.n
+"""
+
+[volume]
+max_drop_pct = 5

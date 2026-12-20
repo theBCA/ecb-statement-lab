@@ -99,6 +99,12 @@ class Lake:
         log.info("%s.%s rebuilt: %d rows", layer, table, n)
         return n
 
+    def append(self, df: DataFrame, layer: str, table: str) -> None:
+        """Append-only log tables (data quality results)."""
+        ref = self._ref(layer, table)
+        writer = df.write.format("delta").mode("append")
+        writer.saveAsTable(ref) if self.catalog else writer.save(ref)
+
     def merge_insert(self, df: DataFrame, layer: str, table: str, keys: list[str]) -> int:
         """Insert rows whose key is not in the table yet; never update or delete.
 

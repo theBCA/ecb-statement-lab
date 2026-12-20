@@ -1,0 +1,54 @@
+table = "silver.market_daily"
+description = "Daily market series from the ECB Data Portal, one row per (series, date)."
+
+[columns]
+series        = { type = "string", nullable = false }
+obs_date      = { type = "date", nullable = false }
+value         = { type = "double" }
+obs_status    = { type = "string" }
+source_sha256 = { type = "string", nullable = false }
+fetched_at    = { type = "timestamp", nullable = false }
+is_missing    = { type = "boolean", nullable = false }
+
+[[checks]]
+name = "(series, obs_date) unique"
+unique = ["series", "obs_date"]
+
+[[checks]]
+name = "values are missing only with a stated reason"
+fail_when = "is_missing AND (obs_status IS NULL OR obs_status NOT IN ('H', 'L', 'M', 'Q'))"
+show = ["series", "obs_date", "obs_status"]
+
+[[checks]]
+name = "yields in a plausible range (%)"
+range = { column = "value", min = -2.0, max = 15.0, where = "series LIKE 'ea_aaa%'" }
+show = ["series", "obs_date", "value"]
+
+[[checks]]
+name = "EUR/USD in a plausible range"
+range = { column = "value", min = 0.6, max = 1.8, where = "series = 'eurusd'" }
+show = ["series", "obs_date", "value"]
+
+# A 1 pp move in an AAA yield in one day has not happened since 1999; if it
+# shows up it is a unit or parsing error until proven otherwise.
+[[checks]]
+name = "no implausible day-over-day jumps"
+severity = "warn"
+sql = """
+SELECT series, obs_date, prev_value, value
+FROM (
+  SELECT series, obs_date, value,
+         lag(value) OVER (PARTITION BY series ORDER BY obs_date) AS prev_value
+  FROM {{ this }} WHERE NOT is_missing
+)
+WHERE (series LIKE 'ea_aaa%' AND abs(value - prev_value) > 1.0)
+   OR (series = 'eurusd' AND abs(value / prev_value - 1) > 0.05)
+"""
+
+[[checks]]
+name = "every series is fresh (latest observation within 7 days)"
+severity = "warn"
+freshness = { column = "obs_date", max_age_days = 7, group_by = "series" }
+
+[volume]
+max_drop_pct = 5

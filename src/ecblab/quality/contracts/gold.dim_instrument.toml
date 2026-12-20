@@ -1,0 +1,25 @@
+table = "gold.dim_instrument"
+description = "Instruments from EA-MPD and the ECB Data Portal, with parsed attributes."
+
+[columns]
+instrument_key = { type = "string", nullable = false }
+code           = { type = "string", nullable = false }
+asset_class    = { type = "string", nullable = false }  # NULL = a code the parser does not know
+country        = { type = "string", nullable = false }
+tenor_years    = { type = "double" }
+unit           = { type = "string", nullable = false }
+source         = { type = "string", nullable = false }
+description    = { type = "string" }
+
+[[checks]]
+name = "instrument_key unique"
+unique = ["instrument_key"]
+
+[[checks]]
+name = "rate instruments have a tenor"
+fail_when = "asset_class IN ('ois', 'govt_bond', 'govt_curve') AND tenor_years IS NULL"
+show = ["code", "asset_class"]
+
+[[checks]]
+name = "asset class is known"
+accepted_values = { column = "asset_class", values = ["ois", "govt_bond", "govt_curve", "equity", "fx"] }

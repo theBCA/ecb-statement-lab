@@ -1,0 +1,20 @@
+table = "bronze.statements_raw"
+description = "Raw statement HTML, one row per landed file version. Append-only."
+
+[columns]
+landing_path  = { type = "string", nullable = false }
+html          = { type = "string", nullable = false }
+source_url    = { type = "string", nullable = false }
+source_sha256 = { type = "string", nullable = false }
+fetched_at    = { type = "timestamp", nullable = false }
+meeting_date  = { type = "date", nullable = false }
+_ingested_at  = { type = "timestamp", nullable = false }
+
+[[checks]]
+name = "one row per file version"
+unique = ["source_sha256"]
+
+# Bronze never loses rows: any shrink means someone rewrote history.
+[volume]
+max_drop_pct = 0
+severity = "error"

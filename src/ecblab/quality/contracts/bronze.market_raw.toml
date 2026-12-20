@@ -1,0 +1,22 @@
+table = "bronze.market_raw"
+description = "Raw SDMX CSV rows as strings, per landed partition version. Append-only."
+
+[columns]
+landing_path  = { type = "string", nullable = false }
+series        = { type = "string", nullable = false }
+sdmx_key      = { type = "string", nullable = false }
+time_period   = { type = "string", nullable = false }
+obs_value     = { type = "string" }
+obs_status    = { type = "string" }
+source_url    = { type = "string", nullable = false }
+source_sha256 = { type = "string", nullable = false }
+fetched_at    = { type = "timestamp", nullable = false }
+_ingested_at  = { type = "timestamp", nullable = false }
+
+[[checks]]
+name = "natural key unique"
+unique = ["source_sha256", "sdmx_key", "time_period"]
+
+[volume]
+max_drop_pct = 0
+severity = "error"

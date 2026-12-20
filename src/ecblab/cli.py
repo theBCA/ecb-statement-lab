@@ -34,8 +34,9 @@ def main(argv: list[str] | None = None) -> int:
     ingest.add_argument("--to", dest="end", type=int, default=date.today().year)
     ingest.add_argument("--force", action="store_true", help="re-download even if already landed")
 
-    lake = sub.add_parser("lake", help="build Delta tables from the landing zone")
-    lake.add_argument("action", choices=["build"])
+    lake = sub.add_parser("lake", help="build Delta tables and run data contracts")
+    lake.add_argument("action", choices=["build", "check"], help="check: run the contracts only")
+    lake.add_argument("--show-passed", action="store_true", help="list passing checks too")
     lake.add_argument("--layer", choices=["bronze", "silver", "gold", "all"], default="all")
     lake.add_argument("--path", type=Path, default=Path("data/lake"), help="local Delta root")
     lake.add_argument("--catalog", help="Unity Catalog name (Databricks); replaces --path")
@@ -76,29 +77,32 @@ def main(argv: list[str] | None = None) -> int:
 
 def _lake(args: argparse.Namespace) -> int:
     # Imported here: ingestion must not need Spark installed.
-    from ecblab.lake.bronze import build_bronze
     from ecblab.gold.runner import build_gold
-    from ecblab.lake.checks import run_checks, run_gold_checks
+    from ecblab.lake.bronze import build_bronze
     from ecblab.lake.core import Lake, get_spark
     from ecblab.lake.silver import build_silver
+    from ecblab.quality.engine import run_contracts
 
     landing = str(args.landing) if str(args.landing).startswith("/Volumes/") else str(args.landing.resolve())
     if args.catalog:
         lake = Lake(get_spark(), landing_root=landing, catalog=args.catalog)
     else:
         lake = Lake(get_spark(), landing_root=landing, base_path=str(args.path.resolve()))
-    if args.layer in ("bronze", "all"):
-        print("bronze:", build_bronze(lake))
-    results = []
-    if args.layer in ("silver", "all"):
-        print("silver:", build_silver(lake))
-        results += run_checks(lake)
-    if args.layer in ("gold", "all"):
-        print("gold:", build_gold(lake))
-        results += run_gold_checks(lake)
+    layers = ["bronze", "silver", "gold"] if args.layer == "all" else [args.layer]
+
+    if args.action == "build":
+        builders = {"bronze": build_bronze, "silver": build_silver, "gold": build_gold}
+        for layer in layers:
+            print(f"{layer}:", builders[layer](lake))
+
+    results = run_contracts(lake, layers)
     for r in results:
-        print(f"  [{'PASS' if r.passed else 'FAIL'}] {r.name}: {r.detail}")
-    return 0 if all(r.passed for r in results) else 1
+        if not r.passed or args.show_passed:
+            print(f"  [{r.label}] {r.table}: {r.check}: {r.detail}")
+    n_fail = sum(r.blocking for r in results)
+    n_warn = sum(not r.passed and not r.blocking for r in results)
+    print(f"quality: {len(results)} checks, {len(results) - n_fail - n_warn} passed, {n_warn} warnings, {n_fail} failures")
+    return 1 if n_fail else 0
 
 
 def _dbx(args: argparse.Namespace) -> int:

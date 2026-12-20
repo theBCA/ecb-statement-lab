@@ -1,0 +1,39 @@
+table = "gold.dim_meeting"
+description = "One row per policy event (EA-MPD) or statement page."
+
+[columns]
+meeting_key           = { type = "int", nullable = false }
+meeting_date          = { type = "date", nullable = false }
+president_key         = { type = "int", nullable = false }
+president             = { type = "string", nullable = false }
+is_policy_meeting     = { type = "boolean" }
+in_eampd              = { type = "boolean", nullable = false }
+has_statement         = { type = "boolean", nullable = false }
+boundary_rule         = { type = "string" }
+n_paragraphs          = { type = "int" }
+statement_chars       = { type = "int" }
+speakers              = { type = "string" }
+chaired_by_president  = { type = "boolean" }
+window_version        = { type = "string", nullable = false }
+days_since_prev_event = { type = "int" }
+
+[[checks]]
+name = "meeting_key unique"
+unique = ["meeting_key"]
+
+[[checks]]
+name = "president exists"
+references = { column = "president_key", to = "gold.dim_president" }
+
+[[checks]]
+name = "statement chaired by the president of the day or a vice-president"
+sql = """
+SELECT m.meeting_date, m.speakers
+FROM {{ this }} m JOIN {{ ref('gold', 'dim_president') }} p USING (president_key)
+WHERE m.has_statement AND m.is_policy_meeting
+  AND NOT lower(m.speakers) LIKE concat('%', lower(p.last_name), '%')
+  AND NOT lower(m.speakers) LIKE '%vice-president%'
+"""
+
+[volume]
+max_drop_pct = 5

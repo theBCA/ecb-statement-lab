@@ -31,7 +31,7 @@ from databricks.sdk.service import compute, jobs
 log = logging.getLogger(__name__)
 
 DEFAULT_CATALOG = "ecblab"
-SCHEMAS = ("raw", "bronze", "silver", "gold")
+SCHEMAS = ("raw", "bronze", "silver", "gold", "ops")
 VOLUME = ("raw", "landing")  # schema, volume
 JOB_NAME = "ecblab-lake-build"
 

@@ -1,0 +1,23 @@
+table = "gold.dim_president"
+description = "ECB presidents, SCD2 by term."
+
+[columns]
+president_key = { type = "int", nullable = false }
+president     = { type = "string", nullable = false }
+last_name     = { type = "string", nullable = false }
+valid_from    = { type = "date", nullable = false }
+valid_to      = { type = "date", nullable = false }
+
+[[checks]]
+name = "president_key unique"
+unique = ["president_key"]
+
+# SCD2 integrity: ranges must not overlap, or a date would map to two rows
+# and every range join would duplicate facts.
+[[checks]]
+name = "terms do not overlap and have no gaps"
+sql = """
+SELECT president, valid_from, prev_to
+FROM (SELECT *, lag(valid_to) OVER (ORDER BY valid_from) AS prev_to FROM {{ this }})
+WHERE valid_from > valid_to OR (prev_to IS NOT NULL AND valid_from <> date_add(prev_to, 1))
+"""

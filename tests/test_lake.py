@@ -15,9 +15,9 @@ if not os.environ.get("JAVA_HOME"):
 
 from ecblab.lake.bronze import build_bronze  # noqa: E402
 from ecblab.gold.runner import build_gold  # noqa: E402
-from ecblab.lake.checks import run_checks, run_gold_checks  # noqa: E402
 from ecblab.lake.core import Lake, get_spark  # noqa: E402
 from ecblab.lake.silver import build_silver  # noqa: E402
+from ecblab.quality.engine import Contract, check_schema, run_contracts  # noqa: E402
 from ecblab.landing import LandingZone  # noqa: E402
 
 
@@ -54,12 +54,12 @@ def built(tmp_path_factory):
         "<p>Rates are unchanged.</p><p>We are now ready to take your questions.</p>"), ".html")
 
     # Two series whose CSVs order their columns differently (the real YC vs EXR files).
-    zone.write("ecb_market", "yc/2024", "m1",
+    zone.write("ecb_market", "ea_aaa_2y/2024", "m1",
                b"KEY,FREQ,TIME_PERIOD,OBS_VALUE,OBS_STATUS\nYC,B,2024-01-24,2.663,A\nYC,B,2024-01-25,2.595,A\n", ".csv")
-    zone.write("ecb_market", "fx/2024", "m2",
+    zone.write("ecb_market", "eurusd/2024", "m2",
                b"KEY,TIME_PERIOD,OBS_VALUE,OBS_STATUS,TITLE\nFX,2024-01-01,,H,\"rate, USD\"\nFX,2024-01-25,1.0893,A,\"rate, USD\"\n", ".csv")
     # Open-year refresh: same file re-landed later with a revised value.
-    zone.write("ecb_market", "yc/2024", "m1",
+    zone.write("ecb_market", "ea_aaa_2y/2024", "m1",
                b"KEY,FREQ,TIME_PERIOD,OBS_VALUE,OBS_STATUS\nYC,B,2024-01-24,2.663,A\nYC,B,2024-01-25,2.600,A\n", ".csv")
 
     zone.write("ecb_eampd", "Dataset_EA-MPD/abc", "u4", eampd_xlsx(), ".xlsx")
@@ -90,10 +90,10 @@ def test_market_columns_matched_by_name_not_position(lake):
     got = {(r["series"], r["obs_date"]): (r["value"], r["obs_status"], r["is_missing"])
            for r in rows(lake, "market_daily", ["series", "obs_date"])}
     assert got == {
-        ("fx", date(2024, 1, 1)): (None, "H", True),
-        ("fx", date(2024, 1, 25)): (1.0893, "A", False),
-        ("yc", date(2024, 1, 24)): (2.663, "A", False),
-        ("yc", date(2024, 1, 25)): (2.600, "A", False),  # the re-landed value wins
+        ("eurusd", date(2024, 1, 1)): (None, "H", True),
+        ("eurusd", date(2024, 1, 25)): (1.0893, "A", False),
+        ("ea_aaa_2y", date(2024, 1, 24)): (2.663, "A", False),
+        ("ea_aaa_2y", date(2024, 1, 25)): (2.600, "A", False),  # the re-landed value wins
     }
 
 
@@ -124,11 +124,6 @@ def test_sentences_keep_order_and_headings(lake):
     ]
 
 
-def test_checks_pass(lake):
-    failed = [r for r in run_checks(lake) if not r.passed and "short" not in r.name]
-    assert failed == []
-
-
 # ---------- gold ----------
 
 def gold(lake, table, order):
@@ -154,10 +149,10 @@ def test_dim_meeting_merges_calendar_and_pages(lake):
 
 def test_daily_move_is_an_as_of_join_with_a_lookback_cap(lake):
     rows = gold(lake, "fact_daily_move", ["meeting_key", "instrument_key"])
-    # yc: 2024-01-24 -> 2024-01-25 (re-landed 2.600): -6.3 bp.
-    # fx: the only earlier value is a holiday (missing) 24 days before: no row.
+    # ea_aaa_2y: 2024-01-24 -> 2024-01-25 (re-landed 2.600): -6.3 bp.
+    # eurusd: the only earlier value is a holiday (missing) 24 days before: no row.
     assert [(r["instrument_key"], r["prev_date"], round(r["change"], 6)) for r in rows] == [
-        ("yc", date(2024, 1, 24), -6.3)]
+        ("ea_aaa_2y", date(2024, 1, 24), -6.3)]
 
 
 def test_meeting_reaction_pivots_one_row_per_meeting(lake):
@@ -168,5 +163,43 @@ def test_meeting_reaction_pivots_one_row_per_meeting(lake):
     assert (r["ois2y_release_bp"], r["de2y_conference_bp"], r["eurusd_conference_pct"]) == (-2.6, -2.7, 0.06)
 
 
-def test_gold_checks_pass(lake):
-    assert [r for r in run_gold_checks(lake) if not r.passed] == []
+# ---------- data contracts ----------
+
+def test_all_contracts_hold_on_the_fixture(lake):
+    results = run_contracts(lake, ["bronze", "silver", "gold"], store=False)
+    # Fixture statements are a few lines long, so the "too short" check fires by design.
+    blocking = [r for r in results if r.blocking and "short" not in r.check]
+    assert blocking == []
+    assert {r.table for r in results} >= {"silver.statements", "gold.fact_market_reaction"}
+
+
+def test_results_are_stored_and_volume_compares_with_the_last_run(lake):
+    run_contracts(lake, ["silver"])
+    history = lake.read("ops", "dq_results")
+    assert history.select("run_id").distinct().count() == 1
+    assert history.filter("table = 'silver.statements'").select("row_count").first()[0] == 3
+
+    # Simulate a broken load: silver.statements loses a row.
+    st = lake.read("silver", "statements")
+    lake.overwrite(st.limit(2), "silver", "statements")
+    try:
+        vol = [r for r in run_contracts(lake, ["silver"]) if r.kind == "volume" and r.table == "silver.statements"]
+        assert len(vol) == 1 and not vol[0].passed and vol[0].severity == "warn"
+        assert "3 -> 2" in vol[0].detail
+    finally:
+        lake.overwrite(st, "silver", "statements")
+
+
+def test_schema_drift_is_classified(lake):
+    contract = Contract.parse("""
+table = "silver.x"
+[columns]
+a = { type = "int", nullable = false }
+b = { type = "string" }
+""")
+    df = lake.spark.createDataFrame([(None, 1.5, "new")], "a int, b double, c string")
+    by_check = {r.check: r for r in check_schema(contract, df)}
+    assert not by_check["schema matches contract"].passed            # b changed type: error
+    assert "b is double" in by_check["schema matches contract"].detail
+    assert by_check["no undeclared columns"].severity == "warn"      # c is new: warn only
+    assert not by_check["required columns are not null"].passed      # a is NULL

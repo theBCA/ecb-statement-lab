@@ -1,0 +1,29 @@
+table = "gold.dim_window"
+description = "EA-MPD event windows, SCD2 by definition version."
+
+[columns]
+window_key      = { type = "string", nullable = false }
+window_code     = { type = "string", nullable = false }
+version         = { type = "int", nullable = false }
+label           = { type = "string", nullable = false }
+pre_window_cet  = { type = "string", nullable = false }
+post_window_cet = { type = "string", nullable = false }
+valid_from      = { type = "date", nullable = false }
+valid_to        = { type = "date", nullable = false }
+
+[[checks]]
+name = "window_key unique"
+unique = ["window_key"]
+
+[[checks]]
+name = "versions do not overlap and have no gaps"
+sql = """
+SELECT window_code, version, valid_from, prev_to
+FROM (SELECT *, lag(valid_to) OVER (PARTITION BY window_code ORDER BY valid_from) AS prev_to FROM {{ this }})
+WHERE valid_from > valid_to OR (prev_to IS NOT NULL AND valid_from <> date_add(prev_to, 1))
+"""
+
+[[checks]]
+name = "post window is after pre window"
+fail_when = "substr(post_window_cet, 1, 5) <= substr(pre_window_cet, 7, 5)"
+show = ["window_key", "pre_window_cet", "post_window_cet"]

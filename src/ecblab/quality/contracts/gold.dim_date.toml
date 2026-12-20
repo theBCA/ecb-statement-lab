@@ -1,0 +1,20 @@
+table = "gold.dim_date"
+description = "Generated calendar, 1999-01-01 .. 2030-12-31."
+
+[columns]
+date_key    = { type = "int", nullable = false }
+date        = { type = "date", nullable = false }
+year        = { type = "int", nullable = false }
+quarter     = { type = "int", nullable = false }
+month       = { type = "int", nullable = false }
+day_of_week = { type = "int", nullable = false }
+day_name    = { type = "string", nullable = false }
+is_weekend  = { type = "boolean", nullable = false }
+
+[[checks]]
+name = "date_key unique"
+unique = ["date_key"]
+
+[[checks]]
+name = "no missing days"
+sql = "SELECT count(*) AS n FROM {{ this }} HAVING count(*) <> datediff(max(date), min(date)) + 1"

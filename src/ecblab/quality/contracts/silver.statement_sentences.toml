@@ -1,0 +1,40 @@
+table = "silver.statement_sentences"
+description = "Statement split into sentences, in reading order. Input to the diff (phase 5)."
+
+[columns]
+sentence_id    = { type = "string", nullable = false }
+meeting_date   = { type = "date", nullable = false }
+sentence_seq   = { type = "int", nullable = false }
+paragraph_idx  = { type = "int", nullable = false }
+sentence_idx   = { type = "int", nullable = false }
+heading        = { type = "string" }
+sentence       = { type = "string", nullable = false }
+n_chars        = { type = "int", nullable = false }
+is_boilerplate = { type = "boolean", nullable = false }
+
+[[checks]]
+name = "sentence_id unique"
+unique = ["sentence_id"]
+
+[[checks]]
+name = "every sentence belongs to a statement"
+references = { column = "meeting_date", to = "silver.statements" }
+
+[[checks]]
+name = "sentence order has no gaps"
+sql = """
+SELECT meeting_date, count(*) AS n, max(sentence_seq) AS max_seq
+FROM {{ this }} GROUP BY meeting_date
+HAVING max(sentence_seq) <> count(*) - 1
+"""
+
+# A very long "sentence" means the splitter missed a boundary; a very short one
+# means it split inside a sentence. Both distort the diff, neither breaks it.
+[[checks]]
+name = "sentence length is plausible"
+severity = "warn"
+fail_when = "NOT is_boilerplate AND (n_chars > 800 OR n_chars < 10)"
+show = ["sentence_id", "n_chars", "sentence"]
+
+[volume]
+max_drop_pct = 5

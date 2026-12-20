@@ -1,0 +1,45 @@
+table = "silver.eampd_windows"
+description = "EA-MPD intraday changes, long format: (event_date, window, instrument) -> change."
+
+[columns]
+event_date    = { type = "date", nullable = false }
+date_raw      = { type = "string" }
+window        = { type = "string", nullable = false }
+instrument    = { type = "string", nullable = false }
+change        = { type = "double" }
+unit          = { type = "string", nullable = false }
+source_sha256 = { type = "string", nullable = false }
+fetched_at    = { type = "timestamp", nullable = false }
+
+[[checks]]
+name = "one value per (event, window, instrument)"
+unique = ["event_date", "window", "instrument"]
+
+[[checks]]
+name = "window is a known EA-MPD window"
+accepted_values = { column = "window", values = ["press_release", "press_conference", "monetary_event"] }
+
+[[checks]]
+name = "unit is bp or pct"
+accepted_values = { column = "unit", values = ["bp", "pct"] }
+
+[[checks]]
+name = "rate moves within 100 bp in a window"
+severity = "warn"
+fail_when = "unit = 'bp' AND abs(change) > 100"
+show = ["event_date", "window", "instrument", "change"]
+
+# Open question from phase 3: an exact 0.0 may mean "not quoted" rather than
+# "no move". An instrument with many exact zeros needs a look before use.
+[[checks]]
+name = "no instrument is mostly exact zeros"
+severity = "warn"
+sql = """
+SELECT instrument, window, count(*) AS n, round(avg(CAST(change = 0 AS INT)), 2) AS zero_share
+FROM {{ this }} WHERE change IS NOT NULL
+GROUP BY instrument, window
+HAVING avg(CAST(change = 0 AS INT)) > 0.3
+"""
+
+[volume]
+max_drop_pct = 5

@@ -1,0 +1,45 @@
+table = "gold.meeting_reaction"
+description = "Analysis mart: one row per policy meeting with a statement, headline reactions as columns."
+
+[columns]
+meeting_key            = { type = "int", nullable = false }
+meeting_date           = { type = "date", nullable = false }
+president              = { type = "string", nullable = false }
+window_version         = { type = "string", nullable = false }
+days_since_prev_event  = { type = "int" }
+ois2y_release_bp       = { type = "double" }
+ois2y_conference_bp    = { type = "double" }
+ois2y_event_bp         = { type = "double" }
+de2y_conference_bp     = { type = "double" }
+de10y_conference_bp    = { type = "double" }
+it10y_conference_bp    = { type = "double" }
+eurusd_conference_pct  = { type = "double" }
+stoxx50_conference_pct = { type = "double" }
+aaa2y_daily_bp         = { type = "double" }
+eurusd_daily_pct       = { type = "double" }
+
+[[checks]]
+name = "one row per meeting"
+unique = ["meeting_key"]
+
+# The event window spans release + conference, so it should roughly equal
+# release + conference (medians, so not exactly). A large gap means the
+# windows got mixed up in the pivot.
+[[checks]]
+name = "event window is about release + conference"
+severity = "warn"
+fail_when = "abs(ois2y_event_bp - (ois2y_release_bp + ois2y_conference_bp)) > 3"
+show = ["meeting_date", "ois2y_release_bp", "ois2y_conference_bp", "ois2y_event_bp"]
+
+[[checks]]
+name = "the main outcome is mostly available"
+sql = """
+SELECT count(*) AS n, avg(CAST(ois2y_conference_bp IS NOT NULL AS INT)) AS share
+FROM {{ this }}
+WHERE meeting_date >= DATE'2002-01-01'
+  AND meeting_date <= (SELECT max(event_date) FROM {{ ref('silver', 'eampd_windows') }})
+HAVING avg(CAST(ois2y_conference_bp IS NOT NULL AS INT)) < 0.9
+"""
+
+[volume]
+max_drop_pct = 5

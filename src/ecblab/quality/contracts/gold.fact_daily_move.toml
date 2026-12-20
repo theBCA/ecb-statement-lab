@@ -1,0 +1,32 @@
+table = "gold.fact_daily_move"
+description = "Close-to-close change on the meeting day per daily series (as-of join)."
+
+[columns]
+meeting_key    = { type = "int", nullable = false }
+instrument_key = { type = "string", nullable = false }
+prev_date      = { type = "date", nullable = false }
+obs_date       = { type = "date", nullable = false }
+value_prev     = { type = "double", nullable = false }
+value_t        = { type = "double", nullable = false }
+change         = { type = "double", nullable = false }
+unit           = { type = "string", nullable = false }
+
+[[checks]]
+name = "grain unique"
+unique = ["meeting_key", "instrument_key"]
+
+[[checks]]
+name = "meeting exists"
+references = { column = "meeting_key", to = "gold.dim_meeting" }
+
+[[checks]]
+name = "instrument exists"
+references = { column = "instrument_key", to = "gold.dim_instrument" }
+
+[[checks]]
+name = "previous observation is 1-7 days before"
+fail_when = "datediff(obs_date, prev_date) NOT BETWEEN 1 AND 7"
+show = ["meeting_key", "instrument_key", "prev_date", "obs_date"]
+
+[volume]
+max_drop_pct = 5

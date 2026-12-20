@@ -1,0 +1,59 @@
+table = "silver.statements"
+description = "One parsed monetary policy statement per meeting date (latest landed version)."
+
+[columns]
+meeting_date       = { type = "date", nullable = false }
+source_url         = { type = "string", nullable = false }
+speakers           = { type = "string" }
+boundary_rule      = { type = "string", nullable = false }
+n_paragraphs       = { type = "int", nullable = false }
+statement_text     = { type = "string" }
+qa_text            = { type = "string" }
+qa_paragraph_count = { type = "int" }
+is_policy_meeting  = { type = "boolean" }
+parse_error        = { type = "string" }
+paragraphs         = { type = "array" }
+source_sha256      = { type = "string", nullable = false }
+fetched_at         = { type = "timestamp", nullable = false }
+n_chars            = { type = "int" }
+
+[[checks]]
+name = "one statement per meeting date"
+unique = ["meeting_date"]
+
+[[checks]]
+name = "every page parses"
+fail_when = "parse_error IS NOT NULL"
+show = ["meeting_date", "parse_error"]
+
+[[checks]]
+name = "boundary rule is a known rule"
+accepted_values = { column = "boundary_rule", values = ["qa_section", "closing_sentence", "first_question", "none"] }
+
+[[checks]]
+name = "policy meetings have a statement/Q&A boundary"
+fail_when = "is_policy_meeting AND boundary_rule = 'none'"
+show = ["meeting_date"]
+
+[[checks]]
+name = "policy statements are not suspiciously short"
+fail_when = "is_policy_meeting AND (n_paragraphs < 3 OR n_chars < 2000)"
+show = ["meeting_date", "n_paragraphs", "n_chars"]
+# An exception must say why, so the next reader does not have to rediscover it.
+allow = "meeting_date = DATE'2007-08-02'"
+allow_reason = """Trichet gave a short informal introduction instead of the full statement ("Let me just say a few words..."), at the start of the 2007 market turmoil. Parse verified."""
+
+# Two meetings with byte-identical statements would give an empty diff:
+# possible in principle, but far more likely a scraping mix-up.
+[[checks]]
+name = "no two meetings share identical statement text"
+severity = "warn"
+sql = """
+SELECT statement_text, collect_list(meeting_date) AS meetings
+FROM {{ this }}
+WHERE statement_text IS NOT NULL
+GROUP BY statement_text HAVING count(*) > 1
+"""
+
+[volume]
+max_drop_pct = 5

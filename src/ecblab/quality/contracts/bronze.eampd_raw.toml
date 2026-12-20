@@ -1,0 +1,22 @@
+table = "bronze.eampd_raw"
+description = "EA-MPD workbook melted to one row per (sheet, row, instrument) cell. Append-only."
+
+[columns]
+landing_path  = { type = "string", nullable = false }
+sheet         = { type = "string", nullable = false }
+row_num       = { type = "int", nullable = false }
+date_raw      = { type = "string" }
+instrument    = { type = "string", nullable = false }
+value_raw     = { type = "string" }
+source_url    = { type = "string", nullable = false }
+source_sha256 = { type = "string", nullable = false }
+fetched_at    = { type = "timestamp", nullable = false }
+_ingested_at  = { type = "timestamp", nullable = false }
+
+[[checks]]
+name = "natural key unique"
+unique = ["source_sha256", "sheet", "row_num", "instrument"]
+
+[volume]
+max_drop_pct = 0
+severity = "error"
