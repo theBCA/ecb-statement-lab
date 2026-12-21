@@ -80,6 +80,7 @@ def main(argv: list[str] | None = None) -> int:
     study.add_argument("--catalog", help="Unity Catalog name (Databricks); replaces --path")
     study.add_argument("--out", type=Path, default=None, help="default docs/results/event_study.json (qa_study.json with --qa)")
     study.add_argument("--qa", action="store_true", help="pre-registered press-conference Q&A test (note 11)")
+    study.add_argument("--maturity", action="store_true", help="pre-registered long-maturity test (note 12)")
 
     dbx = sub.add_parser("dbx", help="Databricks: login check, setup, upload, run")
     dbx.add_argument("action", choices=["whoami", "setup", "upload", "run"])
@@ -321,6 +322,20 @@ def _study(args: argparse.Namespace) -> int:
     import json as _json
 
     df = _make_lake(args).read("gold", "meeting_reaction").toPandas()
+    if args.maturity:
+        from ecblab.analysis.maturity_study import run as run_mat
+
+        res = run_mat(df)
+        out = args.out or Path("docs/results/maturity_study.json")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(_json.dumps(res, indent=2) + "\n")
+        for f in res["confirmatory"]:
+            print(f"{f['name']:<34} coef {f['coef']:>8.3f}  p {f['p']:.4f}  n {f['n']:>3}  "
+                  f"OOS R2 {f['oos']['oos_r2_vs_base']:>7.4f}  -> {f['decision']}")
+        print("secondary:")
+        for f in res["secondary"]:
+            print(f"  {f['name']:<34} coef {f['coef']:>8.3f}  p {f['p']:.4f}  n {f['n']}")
+        return 0
     if args.qa:
         from ecblab.analysis.qa_study import run as run_qa
 

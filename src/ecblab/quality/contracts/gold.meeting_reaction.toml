@@ -12,6 +12,13 @@ ois2y_conference_bp    = { type = "double" }
 ois2y_event_bp         = { type = "double" }
 de2y_conference_bp     = { type = "double" }
 de10y_conference_bp    = { type = "double" }
+de5y_conference_bp     = { type = "double" }
+de5y_release_bp        = { type = "double" }
+de10y_release_bp       = { type = "double" }
+ois5y_conference_bp    = { type = "double" }
+ois5y_release_bp       = { type = "double" }
+ois10y_conference_bp   = { type = "double" }
+ois10y_release_bp      = { type = "double" }
 it10y_conference_bp    = { type = "double" }
 eurusd_conference_pct  = { type = "double" }
 stoxx50_conference_pct = { type = "double" }
