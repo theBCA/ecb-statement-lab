@@ -21,6 +21,7 @@ every claim is checked against market data.
 | 9 | CI (lint, tests, Terraform checks), Databricks Asset Bundle job (deployed, serverless run 4 min, results match local), Terraform-managed Unity Catalog | done |
 | + | Pre-registered 2026 holdout (9 unseen meetings, predictions pushed before outcomes): daily test consistent, not significant; intraday test pending EA-MPD | running |
 | + | Press-conference Q&A: 40k ECB answer sentences labelled; pre-registered test **not confirmed** (no post-2011 effect, out-of-sample worse) — [note 11](docs/notes/11-qa-stance.md) | done |
+| + | Long end of the curve (DE/OIS 5y, 10y): pre-registered, **not confirmed** — the post-2011 gap is the measure, not the maturity — [note 12](docs/notes/12-longer-maturities.md) | done |
 
 Design notes per phase: [`docs/notes/`](docs/notes/).
 

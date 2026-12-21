@@ -1,0 +1,171 @@
+{
+  "confirmatory": [
+    {
+      "name": "DE5Y stance_shift, from Nov 2011",
+      "term": "stance_shift",
+      "coef": 1.6102,
+      "se": 3.7723,
+      "t": 0.4269,
+      "p": 0.6695,
+      "n": 125,
+      "r2": 0.0854,
+      "r2_base": 0.0835,
+      "oos": {
+        "n": 123,
+        "oos_r2_vs_base": -0.0151,
+        "sign_hit_rate": 0.563,
+        "sign_hit_rate_base": 0.563,
+        "n_sign": 87
+      },
+      "decision": "not confirmed"
+    },
+    {
+      "name": "DE5Y qa_net, from Nov 2011",
+      "term": "qa_net",
+      "coef": 2.7117,
+      "se": 5.8258,
+      "t": 0.4655,
+      "p": 0.6416,
+      "n": 125,
+      "r2": 0.0854,
+      "r2_base": 0.0821,
+      "oos": {
+        "n": 123,
+        "oos_r2_vs_base": -0.0589,
+        "sign_hit_rate": 0.563,
+        "sign_hit_rate_base": 0.552,
+        "n_sign": 87
+      },
+      "decision": "not confirmed"
+    },
+    {
+      "name": "DE10Y stance_shift, from Nov 2011",
+      "term": "stance_shift",
+      "coef": 0.812,
+      "se": 3.5238,
+      "t": 0.2304,
+      "p": 0.8177,
+      "n": 125,
+      "r2": 0.1084,
+      "r2_base": 0.1078,
+      "oos": {
+        "n": 123,
+        "oos_r2_vs_base": -0.0156,
+        "sign_hit_rate": 0.562,
+        "sign_hit_rate_base": 0.539,
+        "n_sign": 89
+      },
+      "decision": "not confirmed"
+    },
+    {
+      "name": "DE10Y qa_net, from Nov 2011",
+      "term": "qa_net",
+      "coef": 0.5755,
+      "se": 4.6043,
+      "t": 0.125,
+      "p": 0.9005,
+      "n": 125,
+      "r2": 0.1084,
+      "r2_base": 0.1082,
+      "oos": {
+        "n": 123,
+        "oos_r2_vs_base": 0.0017,
+        "sign_hit_rate": 0.562,
+        "sign_hit_rate_base": 0.573,
+        "n_sign": 89
+      },
+      "decision": "not confirmed"
+    }
+  ],
+  "secondary": [
+    {
+      "name": "DE5Y stance_shift, full sample",
+      "term": "stance_shift",
+      "coef": 1.0046,
+      "se": 2.5997,
+      "t": 0.3864,
+      "p": 0.6992,
+      "n": 255,
+      "r2": 0.1063,
+      "r2_base": 0.1058
+    },
+    {
+      "name": "DE5Y qa_net, full sample",
+      "term": "qa_net",
+      "coef": 10.1473,
+      "se": 3.9131,
+      "t": 2.5932,
+      "p": 0.0095,
+      "n": 255,
+      "r2": 0.1063,
+      "r2_base": 0.0688
+    },
+    {
+      "name": "DE10Y stance_shift, full sample",
+      "term": "stance_shift",
+      "coef": -0.6242,
+      "se": 2.1189,
+      "t": -0.2946,
+      "p": 0.7683,
+      "n": 255,
+      "r2": 0.1095,
+      "r2_base": 0.1091
+    },
+    {
+      "name": "DE10Y qa_net, full sample",
+      "term": "qa_net",
+      "coef": 5.6758,
+      "se": 2.7443,
+      "t": 2.0682,
+      "p": 0.0386,
+      "n": 255,
+      "r2": 0.1095,
+      "r2_base": 0.0881
+    },
+    {
+      "name": "OIS5Y stance_shift, from Nov 2011",
+      "term": "stance_shift",
+      "coef": 3.3657,
+      "se": 2.9038,
+      "t": 1.1591,
+      "p": 0.2464,
+      "n": 125,
+      "r2": 0.1027,
+      "r2_base": 0.0906
+    },
+    {
+      "name": "OIS5Y qa_net, from Nov 2011",
+      "term": "qa_net",
+      "coef": -0.9611,
+      "se": 4.6197,
+      "t": -0.208,
+      "p": 0.8352,
+      "n": 125,
+      "r2": 0.1027,
+      "r2_base": 0.1021
+    },
+    {
+      "name": "OIS10Y stance_shift, from Nov 2011",
+      "term": "stance_shift",
+      "coef": 2.579,
+      "se": 2.7947,
+      "t": 0.9228,
+      "p": 0.3561,
+      "n": 125,
+      "r2": 0.1136,
+      "r2_base": 0.1051
+    },
+    {
+      "name": "OIS10Y qa_net, from Nov 2011",
+      "term": "qa_net",
+      "coef": -1.8239,
+      "se": 3.8982,
+      "t": -0.4679,
+      "p": 0.6399,
+      "n": 125,
+      "r2": 0.1136,
+      "r2_base": 0.111
+    }
+  ],
+  "n_post": 125
+}

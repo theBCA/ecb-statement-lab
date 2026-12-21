@@ -48,3 +48,35 @@ training data only: the 2026 meetings stay out.
 pushed before EA-MPD covers 2026, as in `holdout_2026.json`.
 
 Any test added after seeing results is labelled exploratory.
+
+## Results (2026-12-21)
+
+The lake build ran 67 Gold checks, and all passed. Post-2011 sample: n = 125.
+
+| Outcome | Score | coef | p | OOS R² vs base | Decision |
+|---|---|---|---|---|---|
+| DE5Y | stance_shift | +1.61 | 0.670 | −0.015 | not confirmed |
+| DE5Y | qa_net | +2.71 | 0.642 | −0.059 | not confirmed |
+| DE10Y | stance_shift | +0.81 | 0.818 | −0.016 | not confirmed |
+| DE10Y | qa_net | +0.58 | 0.901 | +0.002 | not confirmed |
+
+**Secondary (not used for the decision).**
+- On the full sample, qa_net is positive at DE5Y (+10.1, p 0.010) and DE10Y (+5.7,
+  p 0.039).
+- The post-2011 OIS 5y and 10y tests are all p > 0.24.
+- So the full-sample Q&A effect comes from before 2011, as it did at 2y.
+
+**Reading.**
+- Maturity was not the problem. After 2011, neither the statement score nor the Q&A
+  score explains the conference-window move anywhere on the curve, from 2y to 10y.
+- The limitation is the measure. Sentence-level hawkish/dovish counting picks up the
+  rate-setting era (1999–2011) and misses what forward guidance and QE communication
+  carry. That includes new instruments, conditionality ("as long as necessary"), and
+  answers that *rule things out*.
+- A likely reason, not tested here: since 2011 the reaction depends on surprise
+  relative to what markets expected, and a tone score cannot see expectations.
+
+**Where this leaves the research question.** Three pre-registered attempts (phase 7,
+notes 11 and 12) agree: the text scores are informative before 2011 and not after.
+Further variants on the same 1999–2025 data would be a garden of forking paths. Any
+new measure needs a fresh test: the frozen 2026 intraday holdout, or 2027 meetings.
